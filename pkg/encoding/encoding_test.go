@@ -57,7 +57,15 @@ func TestBytes(t *testing.T) {
 func TestSerializeJSON(t *testing.T) {
 	t.Parallel()
 
-	if string(SerializeJSON(tgMessage)) != tcJSON {
+	if _, err := SerializeJSON(make(chan int)); err == nil {
+		t.Fatal("success serialize json with unsupported type")
+	}
+
+	v, err := SerializeJSON(tgMessage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(v) != tcJSON {
 		t.Fatal("serialize string is invalid (non indent)")
 	}
 
@@ -79,7 +87,11 @@ func TestSerializeJSON(t *testing.T) {
 func TestSerializeYAML(t *testing.T) {
 	t.Parallel()
 
-	if string(SerializeYAML(tgMessage)) != tcYaml {
+	v, err := SerializeYAML(tgMessage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(v) != tcYaml {
 		t.Fatal("serialize string is invalid (non indent)")
 	}
 
