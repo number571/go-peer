@@ -6,6 +6,11 @@
 
 *??? ??, ????*
 
+### CHANGES
+
+- `pkg/encoding`: add return error to Serialize
+- `pkg/encoding`: SerializeJSON: change Marshal to Encode with TrimSpace
+
 <!-- ... -->
 
 ## v1.7.18

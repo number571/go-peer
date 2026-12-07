@@ -6,9 +6,9 @@ import (
 	yaml "gopkg.in/yaml.v2"
 )
 
-func SerializeYAML(pData interface{}) []byte {
-	res, _ := yaml.Marshal(pData)
-	return res
+func SerializeYAML(pData interface{}) ([]byte, error) {
+	res, err := yaml.Marshal(pData)
+	return res, err
 }
 
 func DeserializeYAML(pData []byte, pRes interface{}) error {
