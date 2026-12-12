@@ -33,12 +33,11 @@ func (p *sLRUCache) GetKey(i uint64) (string, bool) {
 	p.fMutex.RLock()
 	defer p.fMutex.RUnlock()
 
-	if uint64(len(p.fQueue)) <= i {
+	if uint64(len(p.fMap)) <= i {
 		return "", false
 	}
 
-	key := p.fQueue[i]
-	return key, len(key) != 0
+	return p.fQueue[i], true
 }
 
 func (p *sLRUCache) Get(pKey string) (interface{}, bool) {
@@ -58,8 +57,10 @@ func (p *sLRUCache) Set(pKey string, pValue interface{}) bool {
 		return false
 	}
 
-	// delete old value in queue
-	delete(p.fMap, p.fQueue[p.fIndex])
+	// Evict only when every slot is occupied.
+	if len(p.fMap) == len(p.fQueue) {
+		delete(p.fMap, p.fQueue[p.fIndex])
+	}
 
 	// push hash to queue
 	p.fQueue[p.fIndex] = pKey
