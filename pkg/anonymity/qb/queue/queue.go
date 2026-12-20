@@ -38,9 +38,10 @@ type sMainPool struct {
 }
 
 type sRandPool struct {
-	fCount    int64 // atomic variable
-	fQueue    chan layer1.IMessage
-	fReceiver layer2.IParticipantKey
+	fCount                 int64 // atomic variable
+	fQueue                 chan layer1.IMessage
+	fReceiver              layer2.IParticipantKey
+	fSwitchRandomKeyOnNull uint64
 }
 
 func NewQBProblemProcessor(pSettings ISettings, pScheme layer2.IScheme) IQBProblemProcessor {
@@ -62,8 +63,7 @@ func NewQBProblemProcessor(pSettings ISettings, pScheme layer2.IScheme) IQBProbl
 			}(),
 		},
 		fRandPool: &sRandPool{
-			fQueue:    make(chan layer1.IMessage, queuePoolCap[1]),
-			fReceiver: pScheme.GetRandomKey(),
+			fQueue: make(chan layer1.IMessage, queuePoolCap[1]),
 		},
 	}
 }
@@ -117,11 +117,16 @@ func (p *sQBProblemProcessor) runMainPoolFiller(pCtx context.Context, pCancel fu
 		pWG.Done()
 		pCancel()
 	}()
+
+	ticker := time.NewTicker(p.fSettings.GetQueuePeriod())
+	defer ticker.Stop()
+
 	for i := uint64(0); ; i = (i + 1) % p.fSettings.GetConsumersCap() {
 		select {
 		case <-pCtx.Done():
 			return
-		case <-time.After(p.fSettings.GetQueuePeriod()):
+		case <-ticker.C:
+			// next queue
 			continue
 		case msg := <-p.fMainPool.fRawQueue[i]:
 			if err := p.pushMessage(pCtx, p.fMainPool.fQueue, msg); err != nil {
@@ -158,11 +163,14 @@ func (p *sQBProblemProcessor) EnqueueMessage(pKey layer2.IParticipantKey, pBytes
 }
 
 func (p *sQBProblemProcessor) DequeueMessage(pCtx context.Context) layer1.IMessage {
+	ticker := time.NewTicker(p.fSettings.GetQueuePeriod())
+	defer ticker.Stop()
+
 	for {
 		select {
 		case <-pCtx.Done():
 			return nil
-		case <-time.After(p.fSettings.GetQueuePeriod()):
+		case <-ticker.C:
 			select {
 			case x := <-p.fMainPool.fQueue:
 				// the main queue is checked first
@@ -187,15 +195,27 @@ func (p *sQBProblemProcessor) DequeueMessage(pCtx context.Context) layer1.IMessa
 
 func (p *sQBProblemProcessor) fillRandPool(pCtx context.Context) error {
 	incCount := atomic.AddInt64(&p.fRandPool.fCount, 1)
+
 	if uint64(incCount) > uint64(cap(p.fRandPool.fQueue)) { //nolint:gosec
+		timer := time.NewTimer(p.fSettings.GetQueuePeriod() / 2)
+		defer timer.Stop()
+
 		atomic.AddInt64(&p.fRandPool.fCount, -1)
 		select {
 		case <-pCtx.Done():
 			return pCtx.Err()
-		case <-time.After(p.fSettings.GetQueuePeriod() / 2):
+		case <-timer.C:
 			return nil
 		}
 	}
+
+	// update pseudo-receiver's key
+	if p.fRandPool.fSwitchRandomKeyOnNull == 0 {
+		p.fRandPool.fReceiver = p.fScheme.GetRandomKey()
+		p.fRandPool.fSwitchRandomKeyOnNull = p.fSettings.GetSwitchRandomKeyAfterIter()
+	}
+
+	p.fRandPool.fSwitchRandomKeyOnNull--
 	msg, err := p.fScheme.EncryptMessage(
 		p.fRandPool.fReceiver,
 		random.NewRandom().GetBytes(encoding.CSizeUint64),
@@ -203,11 +223,12 @@ func (p *sQBProblemProcessor) fillRandPool(pCtx context.Context) error {
 	if err != nil {
 		panic(err)
 	}
+
 	return p.pushMessage(pCtx, p.fRandPool.fQueue, msg)
 }
 
 func (p *sQBProblemProcessor) pushMessage(pCtx context.Context, pQueue chan<- layer1.IMessage, pMsg []byte) error {
-	chNetMsg := make(chan layer1.IMessage)
+	chNetMsg := make(chan layer1.IMessage, 1)
 	go func() {
 		chNetMsg <- layer1.NewMessage(
 			p.fSettings.GetMessageConstructSettings(),

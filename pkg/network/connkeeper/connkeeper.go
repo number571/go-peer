@@ -54,7 +54,7 @@ func (p *sConnKeeper) Run(pCtx context.Context) error {
 }
 
 func (p *sConnKeeper) tryConnectToAll(pCtx context.Context) {
-	chConnected := make(chan struct{})
+	chConnected := make(chan struct{}, 1)
 
 	go func() {
 		connList := p.fSettings.GetConnections()

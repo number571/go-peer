@@ -14,6 +14,7 @@ type SSettings sSettings
 type sSettings struct {
 	FMessageConstructSettings layer1.IConstructSettings
 	FConsumersCap             uint64
+	FSwitchRandomKeyAfterIter uint64
 	FQueuePoolCap             [2]uint64
 	FQueuePeriod              time.Duration
 }
@@ -22,6 +23,7 @@ func NewSettings(pSett *SSettings) ISettings {
 	return (&sSettings{
 		FMessageConstructSettings: pSett.FMessageConstructSettings,
 		FConsumersCap:             pSett.FConsumersCap,
+		FSwitchRandomKeyAfterIter: pSett.FSwitchRandomKeyAfterIter,
 		FQueuePoolCap:             pSett.FQueuePoolCap,
 		FQueuePeriod:              pSett.FQueuePeriod,
 	}).mustNotNull()
@@ -40,7 +42,7 @@ func (p *sSettings) mustNotNull() ISettings {
 	if p.FConsumersCap == 0 {
 		panic(`p.FConsumersCap == 0`)
 	}
-	// p.FNetworkMask can be = 0
+	// p.FSwitchRandomKeyAfterIter, p.FNetworkMask can be = 0
 	return p
 }
 
@@ -58,4 +60,8 @@ func (p *sSettings) GetQueuePeriod() time.Duration {
 
 func (p *sSettings) GetConsumersCap() uint64 {
 	return p.FConsumersCap
+}
+
+func (p *sSettings) GetSwitchRandomKeyAfterIter() uint64 {
+	return p.FSwitchRandomKeyAfterIter
 }

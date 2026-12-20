@@ -112,14 +112,19 @@ func (p *sConn) recvHeadBytes(
 	pChRead chan<- struct{},
 	pInitTimeout time.Duration,
 ) (uint32, error) {
-	defer func() { pChRead <- struct{}{} }()
+	defer func() {
+		select {
+		case pChRead <- struct{}{}:
+		case <-pCtx.Done():
+		}
+	}()
 
 	var (
 		headBytes []byte
 		err       error
 	)
 
-	chErr := make(chan error)
+	chErr := make(chan error, 1)
 	go func() {
 		headBytes, err = p.recvDataBytes(pCtx, encoding.CSizeUint32, pInitTimeout)
 		if err != nil {

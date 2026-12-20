@@ -72,7 +72,7 @@ func (p *sNode) BroadcastMessage(pCtx context.Context, pMsg layer1.IMessage) err
 	i := 0
 
 	for a, c := range connections {
-		chErr := make(chan error)
+		chErr := make(chan error, 1)
 
 		go func(c conn.IConn) {
 			chErr <- c.WriteMessage(pCtx, pMsg)
@@ -209,15 +209,19 @@ func (p *sNode) DelConnection(pAddress string) error {
 
 // Processes the received data from the connection.
 func (p *sNode) handleConn(pCtx context.Context, pAddress string, pConn conn.IConn) {
-	defer func() { _ = p.DelConnection(pAddress) }()
+	connCtx, cancelConn := context.WithCancel(pCtx)
+	defer func() {
+		cancelConn()
+		_ = p.DelConnection(pAddress)
+	}()
 
 	var (
-		readHeadCh = make(chan struct{})
-		readFullCh = make(chan layer1.IMessage)
+		readHeadCh = make(chan struct{}, 1)
+		readFullCh = make(chan layer1.IMessage, 1)
 	)
 
 	go p.messageReader(
-		pCtx,
+		connCtx,
 		pConn,
 		readHeadCh,
 		readFullCh,
@@ -225,11 +229,11 @@ func (p *sNode) handleConn(pCtx context.Context, pAddress string, pConn conn.ICo
 
 	for {
 		select {
-		case <-pCtx.Done():
+		case <-connCtx.Done():
 			return
 		case <-readHeadCh:
 			select {
-			case <-pCtx.Done():
+			case <-connCtx.Done():
 				return
 			case <-time.After(p.fSettings.GetReadTimeout()):
 				return
@@ -237,7 +241,7 @@ func (p *sNode) handleConn(pCtx context.Context, pAddress string, pConn conn.ICo
 				if msg == nil {
 					return
 				}
-				if ok := p.handleMessage(pCtx, pConn, msg); !ok {
+				if ok := p.handleMessage(connCtx, pConn, msg); !ok {
 					return
 				}
 				break
@@ -259,10 +263,17 @@ func (p *sNode) messageReader(
 		default:
 			msg, err := pConn.ReadMessage(pCtx, readHeadCh)
 			if err != nil {
-				readFullCh <- nil
+				select {
+				case readFullCh <- nil:
+				case <-pCtx.Done():
+				}
 				return
 			}
-			readFullCh <- msg
+			select {
+			case readFullCh <- msg:
+			case <-pCtx.Done():
+				return
+			}
 		}
 	}
 }

@@ -24,4 +24,5 @@ type ISettings interface {
 	GetConsumersCap() uint64
 	GetQueuePeriod() time.Duration
 	GetQueuePoolCap() [2]uint64
+	GetSwitchRandomKeyAfterIter() uint64
 }

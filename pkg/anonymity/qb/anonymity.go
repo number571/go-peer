@@ -220,16 +220,20 @@ func (p *sNode) recvResponse(pCtx context.Context, pActionKey string) ([]byte, e
 	if !ok {
 		return nil, ErrActionIsNotFound
 	}
+
+	timer := time.NewTimer(p.fSettings.GetFetchTimeout())
+	defer timer.Stop()
+
 	select {
 	case <-pCtx.Done():
 		return nil, pCtx.Err()
+	case <-timer.C:
+		return nil, ErrActionTimeout
 	case result, opened := <-action:
 		if !opened {
 			return nil, ErrActionIsClosed
 		}
 		return result, nil
-	case <-time.After(p.fSettings.GetFetchTimeout()):
-		return nil, ErrActionTimeout
 	}
 }
 
@@ -331,7 +335,10 @@ func (p *sNode) handleResponse(
 	}
 
 	p.fLogger.PushInfo(pLogBuilder.WithType(anon_logger.CLogBaseGetResponse))
-	action <- pBody
+	select {
+	case action <- pBody:
+	default: // double action use OR recvResponse closed
+	}
 }
 
 func (p *sNode) handleRequest(
@@ -461,7 +468,7 @@ func (p *sNode) setAction(pActionKey string) {
 	p.fMutex.Lock()
 	defer p.fMutex.Unlock()
 
-	p.fHandleActions[pActionKey] = make(chan []byte)
+	p.fHandleActions[pActionKey] = make(chan []byte, 1)
 }
 
 func (p *sNode) delAction(pActionKey string) {

@@ -6,6 +6,14 @@
 
 *??? ??, ????*
 
+### CHANGES
+
+- `pkg/anonymity/qb/queue`: add auto generate pseudo-receiver's key after N iters use 
+
+### BUG FIXES
+
+- `pkg/*`: fix goroutine deadlocks with non buffering channels
+
 <!-- ... -->
 
 ## v1.7.19
