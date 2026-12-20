@@ -41,7 +41,7 @@ type sRandPool struct {
 	fCount                 int64 // atomic variable
 	fQueue                 chan layer1.IMessage
 	fReceiver              layer2.IParticipantKey
-	fSwitchRandomKeyOnNull uint64
+	fIterOfSwitchRandomKey uint64
 }
 
 func NewQBProblemProcessor(pSettings ISettings, pScheme layer2.IScheme) IQBProblemProcessor {
@@ -63,7 +63,8 @@ func NewQBProblemProcessor(pSettings ISettings, pScheme layer2.IScheme) IQBProbl
 			}(),
 		},
 		fRandPool: &sRandPool{
-			fQueue: make(chan layer1.IMessage, queuePoolCap[1]),
+			fQueue:    make(chan layer1.IMessage, queuePoolCap[1]),
+			fReceiver: pScheme.GetRandomKey(),
 		},
 	}
 }
@@ -210,12 +211,12 @@ func (p *sQBProblemProcessor) fillRandPool(pCtx context.Context) error {
 	}
 
 	// update pseudo-receiver's key
-	if p.fRandPool.fSwitchRandomKeyOnNull == 0 {
+	if p.fRandPool.fIterOfSwitchRandomKey >= p.fSettings.GetSwitchRandomKeyAfterIter() {
 		p.fRandPool.fReceiver = p.fScheme.GetRandomKey()
-		p.fRandPool.fSwitchRandomKeyOnNull = p.fSettings.GetSwitchRandomKeyAfterIter()
+		p.fRandPool.fIterOfSwitchRandomKey = 0
 	}
+	p.fRandPool.fIterOfSwitchRandomKey++
 
-	p.fRandPool.fSwitchRandomKeyOnNull--
 	msg, err := p.fScheme.EncryptMessage(
 		p.fRandPool.fReceiver,
 		random.NewRandom().GetBytes(encoding.CSizeUint64),
