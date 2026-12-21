@@ -9,6 +9,7 @@
 ### CHANGES
 
 - `pkg/anonymity/qb/queue`: add auto generate pseudo-receiver's key after N iters use 
+- `pkg/storage/cache`: LRU update corner case for void string key
 
 ### BUG FIXES
 
