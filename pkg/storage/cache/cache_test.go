@@ -73,3 +73,32 @@ func TestLRUCache(t *testing.T) {
 		t.Fatalf("success load rewrited value %d", i)
 	}
 }
+
+func TestLRUCacheEmptyKey(t *testing.T) {
+	t.Parallel()
+
+	lruCache := NewLRUCache(2)
+	if !lruCache.Set("", "empty key value") {
+		t.Fatal("Set rejected the empty key")
+	}
+	if key, ok := lruCache.GetKey(0); key != "" || !ok {
+		t.Errorf("GetKey(0) = (%q, %t), want (%q, true)", key, ok, "")
+	}
+	if _, ok := lruCache.GetKey(1); ok {
+		t.Error("GetKey(1) reported an unoccupied slot as present")
+	}
+
+	if !lruCache.Set("second", "second value") {
+		t.Fatal("Set rejected the second key")
+	}
+	if value, ok := lruCache.Get(""); value != "empty key value" || !ok {
+		t.Errorf("Get(\"\") after filling the cache = (%v, %t), want (%q, true)", value, ok, "empty key value")
+	}
+
+	if !lruCache.Set("third", "third value") {
+		t.Fatal("Set rejected the third key")
+	}
+	if _, ok := lruCache.Get(""); ok {
+		t.Error("empty key remained after its slot was replaced")
+	}
+}
