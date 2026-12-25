@@ -159,8 +159,13 @@ func (p *sQBProblemProcessor) EnqueueMessage(pKey layer2.IParticipantKey, pBytes
 	}
 	p.fMainPool.fMutex.Unlock()
 
-	p.fMainPool.fRawQueue[v] <- rawMsg
-	return nil
+	select {
+	case p.fMainPool.fRawQueue[v] <- rawMsg:
+		return nil
+	default:
+		atomic.AddInt64(&p.fMainPool.fCount, -1)
+		return ErrQueueLimit
+	}
 }
 
 func (p *sQBProblemProcessor) DequeueMessage(pCtx context.Context) layer1.IMessage {
