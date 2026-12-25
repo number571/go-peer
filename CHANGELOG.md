@@ -6,6 +6,10 @@
 
 *??? ??, ????*
 
+### BUG FIXES
+
+- `pkg/anonymity/qb/queue/queue.go`: add select on `p.fMainPool.fRawQueue[v] <- rawMsg`
+
 <!-- ... -->
 
 ## v1.7.20
