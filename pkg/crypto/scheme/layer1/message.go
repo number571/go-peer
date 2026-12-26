@@ -2,6 +2,7 @@ package layer1
 
 import (
 	"github.com/number571/go-peer/pkg/crypto/hashing"
+	"github.com/number571/go-peer/pkg/crypto/keybuilder"
 	"github.com/number571/go-peer/pkg/crypto/puzzle"
 	"github.com/number571/go-peer/pkg/crypto/symmetric"
 	"github.com/number571/go-peer/pkg/encoding"
@@ -33,10 +34,15 @@ type sMessage struct {
 
 func NewMessage(pSett IConstructSettings, pBody []byte) IMessage {
 	sett := pSett.GetSettings()
-	_sett := sett.(*sSettings)
+
+	keyBuilder := keybuilder.NewKeyBuilder().WithSalt([]byte(cStaticSalt))
+	keys := keyBuilder.Build([]byte(sett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
+
+	cipher := symmetric.NewCipher(keys[:symmetric.CCipherKeySize])
+	keyProof := keys[symmetric.CCipherKeySize:]
 
 	powPuzzle := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits())
-	toProof := hashing.NewHMACHasher(_sett.fKeyProof, pBody).ToBytes()
+	toProof := hashing.NewHMACHasher(keyProof, pBody).ToBytes()
 
 	proof := powPuzzle.ProofBytes(toProof, pSett.GetParallel())
 	proofBytes := encoding.Uint64ToBytes(proof)
@@ -45,7 +51,7 @@ func NewMessage(pSett IConstructSettings, pBody []byte) IMessage {
 	copy(payload[copy(payload, proofBytes[:]):], pBody)
 
 	return &sMessage{
-		fEncd:  _sett.fCipher.EncryptBytes(payload),
+		fEncd:  cipher.EncryptBytes(payload),
 		fHash:  hashing.NewHasher(pBody).ToBytes(),
 		fBody:  pBody,
 		fProof: proof,
@@ -54,7 +60,6 @@ func NewMessage(pSett IConstructSettings, pBody []byte) IMessage {
 
 func LoadMessage(pSett ISettings, pData interface{}) (IMessage, error) {
 	var msgBytes []byte
-	_sett := pSett.(*sSettings)
 
 	switch x := pData.(type) {
 	case []byte:
@@ -69,7 +74,13 @@ func LoadMessage(pSett ISettings, pData interface{}) (IMessage, error) {
 		return nil, ErrInvalidHeaderSize
 	}
 
-	dBytes := _sett.fCipher.DecryptBytes(msgBytes)
+	keyBuilder := keybuilder.NewKeyBuilder().WithSalt([]byte(cStaticSalt))
+	keys := keyBuilder.Build([]byte(pSett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
+
+	cipher := symmetric.NewCipher(keys[:symmetric.CCipherKeySize])
+	keyProof := keys[symmetric.CCipherKeySize:]
+
+	dBytes := cipher.DecryptBytes(msgBytes)
 	if dBytes == nil {
 		return nil, ErrDecryptFailed
 	}
@@ -82,7 +93,7 @@ func LoadMessage(pSett ISettings, pData interface{}) (IMessage, error) {
 	gotProof := encoding.BytesToUint64(proofArr)
 
 	powPuzzle := puzzle.NewPoWPuzzle(pSett.GetWorkSizeBits())
-	toProof := hashing.NewHMACHasher(_sett.fKeyProof, body).ToBytes()
+	toProof := hashing.NewHMACHasher(keyProof, body).ToBytes()
 	if !powPuzzle.VerifyBytes(toProof, gotProof) {
 		return nil, ErrInvalidProofOfWork
 	}
