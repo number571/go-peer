@@ -1,9 +1,9 @@
 package keybuilder
 
 import (
+	"crypto/hkdf"
 	"crypto/sha512"
-
-	"golang.org/x/crypto/pbkdf2"
+	"fmt"
 )
 
 var (
@@ -11,23 +11,36 @@ var (
 )
 
 type sKeyBuilder struct {
-	fIterN uint64
+	fIters uint64
 	fSalt  []byte
 }
 
-func NewKeyBuilder(pIterN uint64, pSalt []byte) IKeyBuilder {
-	return &sKeyBuilder{
-		fIterN: pIterN,
-		fSalt:  pSalt,
-	}
+func NewKeyBuilder() IKeyBuilder {
+	return &sKeyBuilder{}
 }
 
-func (p *sKeyBuilder) Build(pPassword string, pKeyLen uint64) []byte {
-	return pbkdf2.Key(
-		[]byte(pPassword),
-		p.fSalt,
-		int(p.fIterN), //nolint:gosec
-		int(pKeyLen),  //nolint:gosec
+func (p *sKeyBuilder) WithIters(pIters uint64) IKeyBuilder {
+	p.fIters = pIters
+	return p
+}
+
+func (p *sKeyBuilder) WithSalt(pSalt []byte) IKeyBuilder {
+	p.fSalt = pSalt
+	return p
+}
+
+func (p *sKeyBuilder) Build(gSecret []byte, pKeyLen uint64) []byte {
+	result, err := hkdf.Key(
 		sha512.New,
+		gSecret,
+		p.fSalt,
+		"",
+		int(pKeyLen), //nolint:gosec
 	)
+	if err != nil {
+		// if keyLength > 255 * size_in_bytes(sha512)
+		// if GODEBUG=fips140=only & len(gPassword) < 14 byte
+		panic(fmt.Sprintf("hkdf.build error: %s", err.Error())) //nolint:perfsprint
+	}
+	return result
 }

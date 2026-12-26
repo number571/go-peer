@@ -17,9 +17,9 @@ func TestListCiphersPanic(t *testing.T) {
 		}
 	}()
 
-	cipher1 := symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
+	cipher1 := symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
 	list := NewKeysContainer(
-		symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize)),
+		symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize)),
 	)
 
 	_list := list.(*sKeysContainer)
@@ -31,11 +31,11 @@ func TestListCiphersPanic(t *testing.T) {
 func TestListCiphers(t *testing.T) {
 	t.Parallel()
 
-	cipher1 := symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
+	cipher1 := symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
 	list := NewKeysContainer(
 		cipher1,
-		symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize)),
-		symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize)),
+		symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize)),
+		symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize)),
 	)
 
 	if ok := list.Add(cipher1); ok {
@@ -63,7 +63,7 @@ func TestContainerTypes(t *testing.T) {
 	t.Parallel()
 
 	keysContainer := NewKeysContainer(asymmetric.NewPrivKey().GetPubKey())
-	if ok := keysContainer.Add(symmetric.NewCipherCFB(make([]byte, symmetric.CCipherKeySize))); ok {
+	if ok := keysContainer.Add(symmetric.NewCipher(make([]byte, symmetric.CCipherKeySize))); ok {
 		t.Fatal("success add another type of key")
 	}
 	if ok := keysContainer.Add(asymmetric.NewPrivKey().GetPubKey()); !ok {

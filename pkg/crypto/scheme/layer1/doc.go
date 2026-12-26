@@ -4,16 +4,17 @@
 /*
 	NETWORK MESSAGE FORMAT
 
-	E( K, P(HM) || HM || M )
+	E( K1, P || M )
 	where
-		HM = H( K, M )
+		P = PoW( MAC( K2, M ) )
+		K1, K2 = KDF( K )
 		where
-			H - HMAC
+			E - encrypt
+			S - salt
 			K - network key
 			M - message bytes
-			P - proof of work
-			E - encrypt
 
+	// TODO:
 	Scheme: https://github.com/number571/go-peer/blob/master/images/go-peer_layer1_layer2.jpg
 */
 package layer1

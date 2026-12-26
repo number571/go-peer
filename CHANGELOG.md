@@ -8,7 +8,8 @@
 
 ### CHANGES
 
-- `pkg/crypto/scheme/layer1/message.go`: add truncate hmac result: 48->16 bytes
+- `pkg/crypto/symmetric`: delete CFB mode
+- `pkg/crypto/symmetric`: add 4byte salt to GCM mode on keyBuild
 
 ### BUG FIXES
 

@@ -137,7 +137,7 @@ func newNode(serviceName, address string) *sNode {
 
 func exchangeKeys(node1, node2 *sNode) (layer2.IParticipantKey, layer2.IParticipantKey) {
 	key := random.NewRandom().GetBytes(symmetric.CCipherKeySize)
-	cipher := symmetric.NewCipherGCM(key)
+	cipher := symmetric.NewCipher(key)
 
 	node1.fAnonymity.GetKeysContainer().Add(cipher)
 	node2.fAnonymity.GetKeysContainer().Add(cipher)

@@ -60,7 +60,7 @@ func TestInvalidKeys(t *testing.T) {
 	}
 
 	_key := make([]byte, symmetric.CCipherKeySize)
-	_cipher := symmetric.NewCipherCFB(_key)
+	_cipher := symmetric.NewCipher(_key)
 
 	_keysContainer := layer2.NewKeysContainer()
 	_keysContainer.Add(_cipher)
@@ -260,7 +260,7 @@ func tcEncryptWithParamsInvalidPKID(
 		return nil, ErrEncryptSymmetricKey
 	}
 
-	cipher := symmetric.NewCipherCFB(sk)
+	cipher := symmetric.NewCipher(sk)
 	return newMessage(
 		ct,
 		cipher.EncryptBytes(joiner.NewBytesJoiner32([][]byte{

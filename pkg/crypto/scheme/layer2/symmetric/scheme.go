@@ -13,18 +13,17 @@ import (
 )
 
 const (
-	// Salt + Nonce + AuthTag + Int32[len]
-	// 16 + 12 + 16 + 4 = 48 additional bytes to origin message
-	CMessageHeadSize = 0 +
-		1*cSaltSize +
-		1*cNonceSize +
-		1*symmetric.CCipherBlockSize +
-		1*encoding.CSizeUint32
+	cSaltSize = 12 // salt for key generation
 )
 
 const (
-	cSaltSize  = 16 // salt for key generation
-	cNonceSize = 12 // gcm nonce
+	// Salt + IV + AuthTag + LenData[Int32]
+	// 12 + 16 + 16 + 4 = 48 additional bytes to origin message
+	CMessageHeadSize = 0 +
+		1*cSaltSize +
+		1*symmetric.CCipherIVSize +
+		1*symmetric.CCipherBlockSize +
+		1*encoding.CSizeUint32
 )
 
 func init() {
@@ -52,7 +51,7 @@ func NewScheme(pMessageSize uint64) (layer2.IScheme, error) {
 	}
 
 	encKey := make([]byte, symmetric.CCipherKeySize)
-	cipher := symmetric.NewCipherGCM(encKey)
+	cipher := symmetric.NewCipher(encKey)
 	encMsg := scheme.encryptWithPadding(cipher, []byte{}, 0)
 
 	structSize := uint64(len(encMsg))
@@ -65,7 +64,7 @@ func NewScheme(pMessageSize uint64) (layer2.IScheme, error) {
 }
 
 func (p *sScheme) GetRandomKey() layer2.IParticipantKey {
-	return symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
+	return symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
 }
 
 func (p *sScheme) GetMessageSize() uint64 {
@@ -108,10 +107,10 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 	)
 
 	for _, k := range listKeys {
-		keyBuilder := keybuilder.NewKeyBuilder(0, salt)
-		encKey := keyBuilder.Build(k.ToString(), symmetric.CCipherKeySize)
+		keyBuilder := keybuilder.NewKeyBuilder().WithSalt(salt)
+		encKey := keyBuilder.Build(k.ToBytes(), symmetric.CCipherKeySize)
 
-		cipher := symmetric.NewCipherGCM(encKey)
+		cipher := symmetric.NewCipher(encKey)
 		decMsg := cipher.DecryptBytes(pMsg[cSaltSize:])
 		if decMsg == nil {
 			continue
@@ -150,10 +149,10 @@ func (p *sScheme) encryptWithPadding(
 	lenb := encoding.Uint32ToBytes(uint32(len(pMsg))) // nolint: gosec
 	data := bytes.Join([][]byte{lenb[:], pMsg, rand.GetBytes(pPadd)}, []byte{})
 
-	keyBuilder := keybuilder.NewKeyBuilder(0, salt)
-	encKey := keyBuilder.Build(pKey.ToString(), symmetric.CCipherKeySize)
+	keyBuilder := keybuilder.NewKeyBuilder().WithSalt(salt)
+	encKey := keyBuilder.Build(pKey.ToBytes(), symmetric.CCipherKeySize)
 	return bytes.Join([][]byte{
 		salt,
-		symmetric.NewCipherGCM(encKey).EncryptBytes(data),
+		symmetric.NewCipher(encKey).EncryptBytes(data),
 	}, []byte{})
 }

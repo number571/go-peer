@@ -13,9 +13,6 @@ type IMessage interface {
 	// hash = H(payload)
 	GetHash() []byte
 
-	// hmac = HMAC(network_key, payload)
-	GetHmac() []byte
-
 	// proof = PoW(hmac)
 	GetProof() uint64
 }

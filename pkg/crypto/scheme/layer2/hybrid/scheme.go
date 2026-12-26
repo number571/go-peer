@@ -15,11 +15,12 @@ import (
 )
 
 const (
-	// EncKey + IV + J(msg,padd) + J(pkHash,salt,data,hash,sign) + PkHash + Salt + DataHash + Sign
-	// 1088 + 16 + 8 + 20 + 48 + 32 + 48 + 3309 = 4569 additional bytes to origin message
+	// EncKey + IV + AuthTag + J(msg,padd) + J(pkHash,salt,data,hash,sign) + PkHash + Salt + DataHash + Sign
+	// 1088 + 16 + 16 + 8 + 20 + 48 + 32 + 48 + 3309 = 4585 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*asymmetric.CKEMCiphertextSize +
-		1*symmetric.CCipherBlockSize +
+		1*symmetric.CCipherIVSize +
+		1*symmetric.CCipherAuthTagSize +
 		2*encoding.CSizeUint32 +
 		5*encoding.CSizeUint32 +
 		1*hashing.CHasherSize +
@@ -126,7 +127,7 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 	}
 
 	// Decrypt data block by decrypted session key. Decode data block.
-	decJoiner := symmetric.NewCipherCFB(skey).DecryptBytes(msg.GetEncd())
+	decJoiner := symmetric.NewCipher(skey).DecryptBytes(msg.GetEncd())
 	decSlice, err := joiner.LoadBytesJoiner32(decJoiner)
 	if err != nil || len(decSlice) != 5 {
 		return nil, nil, ErrDecodeBytesJoiner
@@ -197,7 +198,7 @@ func (p *sScheme) encryptWithPadding(
 		return nil, ErrEncryptSymmetricKey
 	}
 
-	cipher := symmetric.NewCipherCFB(sk)
+	cipher := symmetric.NewCipher(sk)
 	return newMessage(
 		ct,
 		cipher.EncryptBytes(joiner.NewBytesJoiner32([][]byte{

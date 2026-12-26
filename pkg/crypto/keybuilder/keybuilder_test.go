@@ -9,23 +9,30 @@ import (
 
 const (
 	tcKeySize = 32
-	tcHash    = "0aac5a0a082dcbc64befb61c798549126cd6b4075081debc6636c53c941c5cb0"
+	tcHash    = "42a8f42d2fd705fc44427c2d7b672b06e4b0caba06333afe00c7f50141033b6f"
 )
 
 func TestKeyBuilder(t *testing.T) {
 	t.Parallel()
 
 	var (
-		pasw = "hello, world!"
+		pasw = []byte("hello, world!")
 		salt = []byte("it's a salt!")
 	)
 
-	hash := NewKeyBuilder(1<<10, salt).Build(pasw, tcKeySize)
+	keyBuilder := NewKeyBuilder().
+		WithSalt(salt).
+		WithIters(1 << 10)
+	hash := keyBuilder.Build(pasw, tcKeySize)
+
 	if encoding.HexEncode(hash) != tcHash {
 		t.Fatal("hash is correct?")
 	}
 
-	if !bytes.Equal(hash, NewKeyBuilder(1<<10, salt).Build(pasw, tcKeySize)) {
+	keyBuilderX := NewKeyBuilder().
+		WithSalt(salt).
+		WithIters(1 << 10)
+	if !bytes.Equal(hash, keyBuilderX.Build(pasw, tcKeySize)) {
 		t.Fatal("hash is not determined")
 	}
 }

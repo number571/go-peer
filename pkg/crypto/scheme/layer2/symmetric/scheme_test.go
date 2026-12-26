@@ -24,7 +24,7 @@ func TestScheme(t *testing.T) {
 	t.Parallel()
 
 	var (
-		key = symmetric.NewCipherGCM(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
+		key = symmetric.NewCipher(random.NewRandom().GetBytes(symmetric.CCipherKeySize))
 		msg = []byte("hello, world!")
 	)
 
@@ -45,7 +45,7 @@ func TestScheme(t *testing.T) {
 	}
 
 	listCiphers := layer2.NewKeysContainer()
-	listCiphers.Add(symmetric.NewCipherGCM(key.ToBytes()))
+	listCiphers.Add(symmetric.NewCipher(key.ToBytes()))
 
 	gotKey, gotMsg, err := scheme.DecryptMessage(listCiphers, encMsg)
 	if err != nil {
@@ -56,7 +56,7 @@ func TestScheme(t *testing.T) {
 	}
 
 	anotherListCiphers := layer2.NewKeysContainer()
-	anotherListCiphers.Add(symmetric.NewCipherGCM(make([]byte, symmetric.CCipherKeySize)))
+	anotherListCiphers.Add(symmetric.NewCipher(make([]byte, symmetric.CCipherKeySize)))
 	if _, _, err := scheme.DecryptMessage(anotherListCiphers, encMsg); err == nil {
 		t.Fatal("success decrypt with undefined key")
 	}

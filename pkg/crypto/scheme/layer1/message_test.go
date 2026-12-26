@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/number571/go-peer/pkg/crypto/hashing"
-	"github.com/number571/go-peer/pkg/crypto/keybuilder"
 	"github.com/number571/go-peer/pkg/crypto/puzzle"
 	"github.com/number571/go-peer/pkg/crypto/random"
 	"github.com/number571/go-peer/pkg/crypto/symmetric"
@@ -78,6 +77,7 @@ func TestMessage(t *testing.T) {
 	})
 
 	pld := []byte(tcBody)
+
 	msgTmp := NewMessage(sett, pld)
 	if !bytes.Equal(msgTmp.GetBody(), pld) {
 		t.Fatal("payload body not equal body in message")
@@ -95,15 +95,6 @@ func TestMessage(t *testing.T) {
 	newHash := hashing.NewHasher(pld).ToBytes()
 	if !bytes.Equal(msg.GetHash(), newHash) {
 		t.Fatal("payload hash not equal hash of message")
-	}
-
-	keyBuilder := keybuilder.NewKeyBuilder(0, []byte{}) // the network_key must have good entropy
-	key := keyBuilder.Build(tcNetworkKey, symmetric.CCipherKeySize)
-
-	newHmac := hashing.NewHMACHasher(key, pld).ToBytes()
-	newHmac = newHmac[:cHmacTruncateSize]
-	if !bytes.Equal(msg.GetHmac(), newHmac) {
-		t.Fatal("payload hmac not equal hmac of message")
 	}
 
 	newSett := NewConstructSettings(&SConstructSettings{
@@ -192,66 +183,26 @@ func TestMessage(t *testing.T) {
 	if _, err := LoadMessage(sett.GetSettings(), tNewInvalidMessage1(sett, pld).ToBytes()); err == nil {
 		t.Fatal("success load invalid message 1")
 	}
-
-	if _, err := LoadMessage(sett.GetSettings(), tNewInvalidMessage2(sett, pld).ToBytes()); err == nil {
-		t.Fatal("success load invalid message 2")
-	}
 }
 
-func tNewInvalidMessage1(pSett IConstructSettings, pPld []byte) IMessage {
+func tNewInvalidMessage1(pSett IConstructSettings, pBody []byte) IMessage {
 	sett := pSett.GetSettings()
+	powPuzzle := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits())
 
-	bytesJoiner := pPld
+	// the network_key must have good entropy
+	cipher := symmetric.NewCipher([]byte(sett.GetNetworkKey()))
+	toProof := hashing.NewHMACHasher(cipher.ToBytes(), []byte{111}).ToBytes()
 
-	keyBuilder := keybuilder.NewKeyBuilder(0, []byte{}) // the network_key must have good entropy
-	key := keyBuilder.Build(tcNetworkKey, symmetric.CCipherKeySize)
-	hash := hashing.NewHMACHasher(key, bytesJoiner).ToBytes()
-
-	hash[0] ^= 1
-
-	proof := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits()).ProofBytes(hash, pSett.GetParallel())
+	proof := powPuzzle.ProofBytes(toProof, pSett.GetParallel())
 	proofBytes := encoding.Uint64ToBytes(proof)
 
-	cipher := symmetric.NewCipherCFB(key)
 	return &sMessage{
 		fEncd: cipher.EncryptBytes(bytes.Join(
-			[][]byte{
-				proofBytes[:],
-				hash,
-				bytesJoiner,
-			},
+			[][]byte{proofBytes[:], pBody},
 			[]byte{},
 		)),
-		fHash:  hash,
+		fHash:  hashing.NewHasher(pBody).ToBytes(),
+		fBody:  pBody,
 		fProof: proof,
-		fBody:  pPld,
-	}
-}
-
-func tNewInvalidMessage2(pSett IConstructSettings, pPld []byte) IMessage {
-	sett := pSett.GetSettings()
-
-	bytesJoiner := []byte{111}
-
-	keyBuilder := keybuilder.NewKeyBuilder(0, []byte{}) // the network_key must have good entropy
-	key := keyBuilder.Build(tcNetworkKey, symmetric.CCipherKeySize)
-	hash := hashing.NewHMACHasher(key, bytesJoiner).ToBytes()
-
-	proof := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits()).ProofBytes(hash, pSett.GetParallel())
-	proofBytes := encoding.Uint64ToBytes(proof)
-
-	cipher := symmetric.NewCipherCFB(key)
-	return &sMessage{
-		fEncd: cipher.EncryptBytes(bytes.Join(
-			[][]byte{
-				proofBytes[:],
-				hash,
-				pPld,
-			},
-			[]byte{},
-		)),
-		fHash:  hash,
-		fProof: proof,
-		fBody:  pPld,
 	}
 }
