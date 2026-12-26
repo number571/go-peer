@@ -33,7 +33,7 @@ type sMessage struct {
 }
 
 func NewMessage(pSett IConstructSettings, pBody []byte) IMessage {
-	keyBuilder := keybuilder.NewKeyBuilder().WithSalt([]byte(cStaticSalt))
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
 	keys := keyBuilder.Build([]byte(pSett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
 
 	cipher := symmetric.NewCipher(keys[:symmetric.CCipherKeySize])
@@ -72,7 +72,7 @@ func LoadMessage(pSett ISettings, pData interface{}) (IMessage, error) {
 		return nil, ErrInvalidHeaderSize
 	}
 
-	keyBuilder := keybuilder.NewKeyBuilder().WithSalt([]byte(cStaticSalt))
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
 	keys := keyBuilder.Build([]byte(pSett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
 
 	cipher := symmetric.NewCipher(keys[:symmetric.CCipherKeySize])

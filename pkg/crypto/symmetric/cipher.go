@@ -42,7 +42,7 @@ func NewCipher(pKey []byte) ICipher {
 func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
 	salt := random.NewRandom().GetBytes(cCipherSaltSize)
 
-	keyBuilder := keybuilder.NewKeyBuilder().WithSalt(salt)
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
 	key := keyBuilder.Build(p.fKey, CCipherKeySize)
 
 	block, err := aes.NewCipher(key)
@@ -73,7 +73,7 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 		ciphertext = pMsg[CCipherIVSize:]
 	)
 
-	keyBuilder := keybuilder.NewKeyBuilder().WithSalt(salt)
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
 	key := keyBuilder.Build(p.fKey, CCipherKeySize)
 
 	block, err := aes.NewCipher(key)

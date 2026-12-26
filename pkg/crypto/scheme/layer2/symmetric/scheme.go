@@ -17,7 +17,7 @@ const (
 )
 
 const (
-	// Salt + IV + AuthTag + LenData[Int32]
+	// Salt + IV(Nonce + Salt) + AuthTag + LenData[Int32]
 	// 12 + 16 + 16 + 4 = 48 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*cSaltSize +
@@ -107,7 +107,7 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 	)
 
 	for _, k := range listKeys {
-		keyBuilder := keybuilder.NewKeyBuilder().WithSalt(salt)
+		keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
 		encKey := keyBuilder.Build(k.ToBytes(), symmetric.CCipherKeySize)
 
 		cipher := symmetric.NewCipher(encKey)
@@ -149,7 +149,7 @@ func (p *sScheme) encryptWithPadding(
 	lenb := encoding.Uint32ToBytes(uint32(len(pMsg))) // nolint: gosec
 	data := bytes.Join([][]byte{lenb[:], pMsg, rand.GetBytes(pPadd)}, []byte{})
 
-	keyBuilder := keybuilder.NewKeyBuilder().WithSalt(salt)
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
 	encKey := keyBuilder.Build(pKey.ToBytes(), symmetric.CCipherKeySize)
 	return bytes.Join([][]byte{
 		salt,

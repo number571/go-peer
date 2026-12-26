@@ -1,9 +1,7 @@
 package keybuilder
 
 import (
-	"crypto/hkdf"
 	"crypto/sha512"
-	"fmt"
 )
 
 var (
@@ -11,12 +9,15 @@ var (
 )
 
 type sKeyBuilder struct {
+	fKDF   IKDF
 	fIters uint64
 	fSalt  []byte
 }
 
-func NewKeyBuilder() IKeyBuilder {
-	return &sKeyBuilder{}
+func NewKeyBuilder(pKDFfunc IKDF) IKeyBuilder {
+	return &sKeyBuilder{
+		fKDF: pKDFfunc,
+	}
 }
 
 func (p *sKeyBuilder) WithIters(pIters uint64) IKeyBuilder {
@@ -30,17 +31,11 @@ func (p *sKeyBuilder) WithSalt(pSalt []byte) IKeyBuilder {
 }
 
 func (p *sKeyBuilder) Build(gSecret []byte, pKeyLen uint64) []byte {
-	result, err := hkdf.Key(
+	return p.fKDF(
 		sha512.New,
 		gSecret,
 		p.fSalt,
-		"",
-		int(pKeyLen), //nolint:gosec
+		int(p.fIters), //nolint:gosec
+		int(pKeyLen),  //nolint:gosec
 	)
-	if err != nil {
-		// if keyLength > 255 * size_in_bytes(sha512)
-		// if GODEBUG=fips140=only & len(gPassword) < 14 byte
-		panic(fmt.Sprintf("hkdf.build error: %s", err.Error())) //nolint:perfsprint
-	}
-	return result
 }

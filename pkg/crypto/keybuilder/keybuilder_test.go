@@ -20,7 +20,7 @@ func TestKeyBuilder(t *testing.T) {
 		salt = []byte("it's a salt!")
 	)
 
-	keyBuilder := NewKeyBuilder().
+	keyBuilder := NewKeyBuilder(HKDF).
 		WithSalt(salt).
 		WithIters(1 << 10)
 	hash := keyBuilder.Build(pasw, tcKeySize)
@@ -29,7 +29,7 @@ func TestKeyBuilder(t *testing.T) {
 		t.Fatal("hash is correct?")
 	}
 
-	keyBuilderX := NewKeyBuilder().
+	keyBuilderX := NewKeyBuilder(HKDF).
 		WithSalt(salt).
 		WithIters(1 << 10)
 	if !bytes.Equal(hash, keyBuilderX.Build(pasw, tcKeySize)) {
