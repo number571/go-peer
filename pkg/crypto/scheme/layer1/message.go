@@ -12,7 +12,7 @@ const (
 )
 
 const (
-	// IV + Proof + AuthTag
+	// IV(nonce+salt) + Proof + AuthTag
 	// 16 + 8 + 16 = 40 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*symmetric.CCipherIVSize +

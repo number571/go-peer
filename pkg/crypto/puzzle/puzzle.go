@@ -67,13 +67,7 @@ func (p *sPoWPuzzle) ProofBytes(pData []byte, pParallel uint64) uint64 {
 				case <-closed:
 					return
 				default:
-					bNonce := encoding.Uint64ToBytes(nonce)
-					hash := hashing.NewHasher(bytes.Join(
-						[][]byte{packData, bNonce[:]},
-						[]byte{},
-					)).ToBytes()
-					intHash.SetBytes(hash)
-					if intHash.Cmp(target) == -1 {
+					if ok := p.verifyBytes(packData, nonce, intHash, target); ok {
 						chNonce <- nonce
 						return
 					}
@@ -95,18 +89,16 @@ func (p *sPoWPuzzle) VerifyBytes(pData []byte, pNonce uint64) bool {
 		intHash = big.NewInt(1)
 		target  = big.NewInt(1)
 	)
-
-	packData := make([]byte, len(pData))
-	copy(packData, pData)
-
 	target.Lsh(target, cHashSizeInBits-uint(p.fDiff))
+	return p.verifyBytes(pData, pNonce, intHash, target)
+}
 
+func (p *sPoWPuzzle) verifyBytes(pData []byte, pNonce uint64, pIntHash, pTarget *big.Int) bool {
 	bNonce := encoding.Uint64ToBytes(pNonce)
 	hash := hashing.NewHasher(bytes.Join(
-		[][]byte{packData, bNonce[:]},
+		[][]byte{pData, bNonce[:]},
 		[]byte{},
 	)).ToBytes()
-
-	intHash.SetBytes(hash)
-	return intHash.Cmp(target) == -1
+	pIntHash.SetBytes(hash)
+	return pIntHash.Cmp(pTarget) == -1
 }
