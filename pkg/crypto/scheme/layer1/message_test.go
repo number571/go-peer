@@ -101,6 +101,7 @@ func TestMessage(t *testing.T) {
 	key := keyBuilder.Build(tcNetworkKey, symmetric.CCipherKeySize)
 
 	newHmac := hashing.NewHMACHasher(key, pld).ToBytes()
+	newHmac = newHmac[:cHmacTruncateSize]
 	if !bytes.Equal(msg.GetHmac(), newHmac) {
 		t.Fatal("payload hmac not equal hmac of message")
 	}

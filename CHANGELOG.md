@@ -6,6 +6,10 @@
 
 *??? ??, ????*
 
+### CHANGES
+
+- `pkg/crypto/scheme/layer1/message.go`: add truncate hmac result: 48->16 bytes
+
 ### BUG FIXES
 
 - `pkg/anonymity/qb/queue/queue.go`: add select on `p.fMainPool.fRawQueue[v] <- rawMsg`

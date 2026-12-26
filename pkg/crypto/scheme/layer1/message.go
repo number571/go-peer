@@ -12,16 +12,17 @@ import (
 
 const (
 	// IV + Proof + HMAC
-	// 16 + 8 + 48 = 72 additional bytes to origin message
-	CMessageHeadSize = 0 +
+	// 16 + 8 + 16 = 40 additional bytes to origin message
+	cHmacTruncateSize = 16
+	CMessageHeadSize  = 0 +
 		1*symmetric.CCipherBlockSize +
 		1*encoding.CSizeUint64 +
-		1*hashing.CHasherSize
+		1*cHmacTruncateSize
 )
 
 const (
 	cProofIndex = encoding.CSizeUint64
-	cHashIndex  = cProofIndex + hashing.CHasherSize
+	cHashIndex  = cProofIndex + cHmacTruncateSize
 )
 
 var (
@@ -42,7 +43,9 @@ func NewMessage(pSett IConstructSettings, pBody []byte) IMessage {
 
 	keyBuilder := keybuilder.NewKeyBuilder(0, []byte{}) // the network_key must have good entropy
 	key := keyBuilder.Build(sett.GetNetworkKey(), symmetric.CCipherKeySize)
+
 	hmac := hashing.NewHMACHasher(key, pBody).ToBytes()
+	hmac = hmac[:cHmacTruncateSize]
 
 	proof := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits()).ProofBytes(hmac, pSett.GetParallel())
 	proofBytes := encoding.Uint64ToBytes(proof)
@@ -95,7 +98,10 @@ func LoadMessage(pSett ISettings, pData interface{}) (IMessage, error) {
 	}
 
 	body := dBytes[cHashIndex:]
+
 	newHmac := hashing.NewHMACHasher(key, body).ToBytes()
+	newHmac = newHmac[:cHmacTruncateSize]
+
 	if !bytes.Equal(hmac, newHmac) {
 		return nil, ErrInvalidAuthHash
 	}
