@@ -28,7 +28,7 @@ func TestAdapter(t *testing.T) {
 
 	err := adapter.Produce(ctx, layer1.NewMessage(
 		layer1.NewConstructSettings(&layer1.SConstructSettings{
-			FSettings: layer1.NewSettings(&layer1.SSettings{}),
+			ISettings: layer1.NewSettings(&layer1.SSettings{}),
 		}),
 		[]byte(tcMessage),
 	))

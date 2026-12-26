@@ -51,7 +51,7 @@ func testSettings(t *testing.T, n int) {
 	case 0:
 		_ = NewSettings(&SSettings{
 			FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{}),
+				ISettings: layer1.NewSettings(&layer1.SSettings{}),
 			}),
 			FQueuePeriod:  500 * time.Millisecond,
 			FConsumersCap: 1,
@@ -59,7 +59,7 @@ func testSettings(t *testing.T, n int) {
 	case 1:
 		_ = NewSettings(&SSettings{
 			FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{}),
+				ISettings: layer1.NewSettings(&layer1.SSettings{}),
 			}),
 			FQueuePoolCap: [2]uint64{tcQueueCap, tcQueueCap},
 			FConsumersCap: 1,
@@ -73,7 +73,7 @@ func testSettings(t *testing.T, n int) {
 	case 3:
 		_ = NewSettings(&SSettings{
 			FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{}),
+				ISettings: layer1.NewSettings(&layer1.SSettings{}),
 			}),
 			FQueuePoolCap: [2]uint64{tcQueueCap, tcQueueCap},
 			FQueuePeriod:  500 * time.Millisecond,
@@ -92,7 +92,7 @@ func TestRunStopQueue(t *testing.T) {
 	queue := NewQBProblemProcessor(
 		NewSettings(&SSettings{
 			FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{}),
+				ISettings: layer1.NewSettings(&layer1.SSettings{}),
 			}),
 			FQueuePoolCap: [2]uint64{tcQueueCap, tcQueueCap},
 			FQueuePeriod:  100 * time.Millisecond,
@@ -156,7 +156,7 @@ func TestQueue(t *testing.T) {
 	queue := NewQBProblemProcessor(
 		NewSettings(&SSettings{
 			FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{
+				ISettings: layer1.NewSettings(&layer1.SSettings{
 					FWorkSizeBits: 10,
 				}),
 			}),

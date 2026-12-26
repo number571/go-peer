@@ -33,15 +33,13 @@ type sMessage struct {
 }
 
 func NewMessage(pSett IConstructSettings, pBody []byte) IMessage {
-	sett := pSett.GetSettings()
-
 	keyBuilder := keybuilder.NewKeyBuilder().WithSalt([]byte(cStaticSalt))
-	keys := keyBuilder.Build([]byte(sett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
+	keys := keyBuilder.Build([]byte(pSett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
 
 	cipher := symmetric.NewCipher(keys[:symmetric.CCipherKeySize])
 	keyProof := keys[symmetric.CCipherKeySize:]
 
-	powPuzzle := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits())
+	powPuzzle := puzzle.NewPoWPuzzle(pSett.GetWorkSizeBits())
 	toProof := hashing.NewHMACHasher(keyProof, pBody).ToBytes()
 
 	proof := powPuzzle.ProofBytes(toProof, pSett.GetParallel())

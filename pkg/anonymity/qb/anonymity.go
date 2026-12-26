@@ -290,7 +290,7 @@ func (p *sNode) consumeMessage(pCtx context.Context, pNetMsg layer1.IMessage) er
 func (p *sNode) checkMessageLayer1(pNetMsg layer1.IMessage) bool {
 	settings := p.fQBProcessor.GetSettings()
 	_, err := layer1.LoadMessage(
-		settings.GetMessageConstructSettings().GetSettings(),
+		settings.GetMessageConstructSettings(),
 		pNetMsg.ToBytes(),
 	)
 	return err == nil

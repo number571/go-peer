@@ -52,7 +52,7 @@ var handler = func(id string) network.IHandlerF {
 			ctx,
 			layer1.NewMessage(
 				layer1.NewConstructSettings(&layer1.SConstructSettings{
-					FSettings: n.GetSettings().GetConnSettings().GetMessageSettings(),
+					ISettings: n.GetSettings().GetConnSettings().GetMessageSettings(),
 				}),
 				[]byte(strconv.Itoa(num+1)),
 			),

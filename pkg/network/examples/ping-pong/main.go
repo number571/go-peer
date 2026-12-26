@@ -24,7 +24,7 @@ func main() {
 
 	msg := layer1.NewMessage(
 		layer1.NewConstructSettings(&layer1.SConstructSettings{
-			FSettings: node1.GetSettings().GetConnSettings().GetMessageSettings(),
+			ISettings: node1.GetSettings().GetConnSettings().GetMessageSettings(),
 		}),
 		[]byte("0"),
 	)

@@ -30,7 +30,7 @@ func main() {
 		ctx,
 		layer1.NewMessage(
 			layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: conn.GetSettings().GetMessageSettings(),
+				ISettings: conn.GetSettings().GetMessageSettings(),
 			}),
 			[]byte("hello, world!"),
 		),

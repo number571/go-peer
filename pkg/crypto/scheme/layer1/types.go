@@ -18,7 +18,8 @@ type IMessage interface {
 }
 
 type IConstructSettings interface {
-	GetSettings() ISettings
+	ISettings
+
 	GetParallel() uint64
 }
 

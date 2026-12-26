@@ -7,7 +7,7 @@ var (
 
 type SConstructSettings sConstructSettings
 type sConstructSettings struct {
-	FSettings ISettings
+	ISettings
 	FParallel uint64
 }
 
@@ -19,7 +19,7 @@ type sSettings struct {
 
 func NewConstructSettings(pSett *SConstructSettings) IConstructSettings {
 	return (&sConstructSettings{
-		FSettings: pSett.FSettings,
+		ISettings: pSett.ISettings,
 		FParallel: pSett.FParallel,
 	}).mustNotNull()
 }
@@ -32,14 +32,10 @@ func NewSettings(pSett *SSettings) ISettings {
 }
 
 func (p *sConstructSettings) mustNotNull() IConstructSettings {
-	if p.FSettings == nil {
-		panic(`p.FSettings == nil`)
+	if p.ISettings == nil {
+		panic(`p.ISettings == nil`)
 	}
 	return p
-}
-
-func (p *sConstructSettings) GetSettings() ISettings {
-	return p.FSettings
 }
 
 func (p *sConstructSettings) GetParallel() uint64 {

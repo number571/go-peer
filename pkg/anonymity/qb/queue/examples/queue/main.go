@@ -24,7 +24,7 @@ func main() {
 	q := queue.NewQBProblemProcessor(
 		queue.NewSettings(&queue.SSettings{
 			FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{}),
+				ISettings: layer1.NewSettings(&layer1.SSettings{}),
 			}),
 			FQueuePeriod:  time.Second,
 			FQueuePoolCap: [2]uint64{1 << 5, 1 << 5},

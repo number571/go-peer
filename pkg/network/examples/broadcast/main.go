@@ -31,7 +31,7 @@ func main() {
 		context.Background(),
 		layer1.NewMessage(
 			layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: node4.GetSettings().GetConnSettings().GetMessageSettings(),
+				ISettings: node4.GetSettings().GetConnSettings().GetMessageSettings(),
 			}),
 			[]byte("hello, world!"),
 		),

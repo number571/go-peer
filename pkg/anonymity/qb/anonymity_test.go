@@ -72,7 +72,7 @@ func TestNodeSettings(t *testing.T) {
 		anon_logger.NewLogBuilder("_"),
 		layer1.NewMessage(
 			layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: layer1.NewSettings(&layer1.SSettings{}),
+				ISettings: layer1.NewSettings(&layer1.SSettings{}),
 			}),
 			[]byte{},
 		),
@@ -332,7 +332,7 @@ func TestHandleWrapper(t *testing.T) {
 	node.GetKeysContainer().Add(privKey.GetPubKey())
 
 	sett := layer1.NewConstructSettings(&layer1.SConstructSettings{
-		FSettings: layer1.NewSettings(&layer1.SSettings{
+		ISettings: layer1.NewSettings(&layer1.SSettings{
 			FWorkSizeBits: tcWorkSize,
 		}),
 	})
@@ -458,7 +458,7 @@ func TestStoreHashWithBroadcastMessage(t *testing.T) {
 	}
 
 	sett := layer1.NewConstructSettings(&layer1.SConstructSettings{
-		FSettings: layer1.NewSettings(&layer1.SSettings{}),
+		ISettings: layer1.NewSettings(&layer1.SSettings{}),
 	})
 
 	netMsg := node.testNewNetworkMessage(sett, msg)
@@ -690,7 +690,7 @@ func testRunNodeWithDB(ctx context.Context, timeWait time.Duration, addr string,
 		queue.NewQBProblemProcessor(
 			queue.NewSettings(&queue.SSettings{
 				FMessageConstructSettings: layer1.NewConstructSettings(&layer1.SConstructSettings{
-					FSettings: layer1.NewSettings(&layer1.SSettings{
+					ISettings: layer1.NewSettings(&layer1.SSettings{
 						FWorkSizeBits: tcWorkSize,
 					}),
 					FParallel: parallel,
@@ -740,8 +740,8 @@ func (p *sNode) testNewNetworkMessage(pSett layer1.IConstructSettings, pMsgBytes
 func (p *sNode) testNewNetworkMessageWithAnotherMessageType(pSett layer1.IConstructSettings, pMsgBytes []byte) layer1.IMessage {
 	return layer1.NewMessage(
 		layer1.NewConstructSettings(&layer1.SConstructSettings{
-			FSettings: layer1.NewSettings(&layer1.SSettings{
-				FNetworkKey: pSett.GetSettings().GetNetworkKey() + "_",
+			ISettings: layer1.NewSettings(&layer1.SSettings{
+				FNetworkKey: pSett.GetNetworkKey() + "_",
 			}),
 		}),
 		pMsgBytes,

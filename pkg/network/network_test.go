@@ -120,7 +120,7 @@ func TestBroadcast(t *testing.T) {
 		go func(i int) {
 			pld := []byte(fmt.Sprintf(tcBodyTemplate, i))
 			sett := layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: nodes[0].GetSettings().GetConnSettings().GetMessageSettings(),
+				ISettings: nodes[0].GetSettings().GetConnSettings().GetMessageSettings(),
 			})
 			_ = nodes[0].BroadcastMessage(ctx, layer1.NewMessage(sett, pld))
 		}(i)
@@ -262,7 +262,7 @@ func TestContextCancel(t *testing.T) {
 	}
 
 	sett := layer1.NewConstructSettings(&layer1.SConstructSettings{
-		FSettings: node2.GetSettings().GetConnSettings().GetMessageSettings(),
+		ISettings: node2.GetSettings().GetConnSettings().GetMessageSettings(),
 	})
 
 	go func() {

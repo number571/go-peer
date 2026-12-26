@@ -42,7 +42,7 @@ var handler = func(ctx context.Context, node network.INode, c conn.IConn, msg la
 		ctx,
 		layer1.NewMessage(
 			layer1.NewConstructSettings(&layer1.SConstructSettings{
-				FSettings: node.GetSettings().GetConnSettings().GetMessageSettings(),
+				ISettings: node.GetSettings().GetConnSettings().GetMessageSettings(),
 			}),
 			[]byte(resp),
 		),

@@ -70,7 +70,7 @@ func TestMessage(t *testing.T) {
 	t.Parallel()
 
 	sett := NewConstructSettings(&SConstructSettings{
-		FSettings: NewSettings(&SSettings{
+		ISettings: NewSettings(&SSettings{
 			FWorkSizeBits: tcWorkSize,
 			FNetworkKey:   tcNetworkKey,
 		}),
@@ -83,7 +83,7 @@ func TestMessage(t *testing.T) {
 		t.Fatal("payload body not equal body in message")
 	}
 
-	msg, err := LoadMessage(sett.GetSettings(), msgTmp.ToBytes())
+	msg, err := LoadMessage(sett, msgTmp.ToBytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestMessage(t *testing.T) {
 	}
 
 	newSett := NewConstructSettings(&SConstructSettings{
-		FSettings: NewSettings(&SSettings{
+		ISettings: NewSettings(&SSettings{
 			FWorkSizeBits: tcWorkSize,
 			FNetworkKey:   tcNetworkKey,
 		}),
@@ -109,7 +109,7 @@ func TestMessage(t *testing.T) {
 		if msgN.GetProof() == 0 {
 			continue
 		}
-		msgL, err := LoadMessage(newSett.GetSettings(), msgN.ToBytes())
+		msgL, err := LoadMessage(newSett, msgN.ToBytes())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +125,7 @@ func TestMessage(t *testing.T) {
 		break
 	}
 
-	msg1, err := LoadMessage(sett.GetSettings(), msg.ToBytes())
+	msg1, err := LoadMessage(sett, msg.ToBytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestMessage(t *testing.T) {
 		t.Fatal("load message not equal new message")
 	}
 
-	msg2, err := LoadMessage(sett.GetSettings(), msg.ToString())
+	msg2, err := LoadMessage(sett, msg.ToString())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,29 +143,29 @@ func TestMessage(t *testing.T) {
 
 	msg3 := NewMessage(sett, pld).(*sMessage)
 	msg3.fEncd[0] ^= 1
-	if _, err := LoadMessage(sett.GetSettings(), msg3.ToBytes()); err == nil {
+	if _, err := LoadMessage(sett, msg3.ToBytes()); err == nil {
 		t.Fatal("success load with invalid encd")
 	}
 
-	if _, err := LoadMessage(sett.GetSettings(), struct{}{}); err == nil {
+	if _, err := LoadMessage(sett, struct{}{}); err == nil {
 		t.Fatal("success load with unknown type of message")
 	}
 
-	if _, err := LoadMessage(sett.GetSettings(), []byte{1}); err == nil {
+	if _, err := LoadMessage(sett, []byte{1}); err == nil {
 		t.Fatal("success load incorrect message")
 	}
 
-	if _, err := LoadMessage(sett.GetSettings(), []byte{1}); err == nil {
+	if _, err := LoadMessage(sett, []byte{1}); err == nil {
 		t.Fatal("success load incorrect message")
 	}
 
 	randBytes := random.NewRandom().GetBytes(encoding.CSizeUint64 + hashing.CHasherSize)
-	if _, err := LoadMessage(sett.GetSettings(), randBytes); err == nil {
+	if _, err := LoadMessage(sett, randBytes); err == nil {
 		t.Fatal("success load incorrect message")
 	}
 
 	prng := random.NewRandom()
-	if _, err := LoadMessage(sett.GetSettings(), prng.GetBytes(64)); err == nil {
+	if _, err := LoadMessage(sett, prng.GetBytes(64)); err == nil {
 		t.Fatal("success load incorrect message")
 	}
 
@@ -176,17 +176,17 @@ func TestMessage(t *testing.T) {
 		},
 		[]byte{},
 	)
-	if _, err := LoadMessage(sett.GetSettings(), msgBytes); err == nil {
+	if _, err := LoadMessage(sett, msgBytes); err == nil {
 		t.Fatal("success load incorrect payload")
 	}
 
-	if _, err := LoadMessage(sett.GetSettings(), tNewInvalidMessage1(sett, pld).ToBytes()); err == nil {
+	if _, err := LoadMessage(sett, tNewInvalidMessage1(sett, pld).ToBytes()); err == nil {
 		t.Fatal("success load invalid message 1")
 	}
 }
 
 func tNewInvalidMessage1(pSett IConstructSettings, pBody []byte) IMessage {
-	sett := pSett.GetSettings()
+	sett := pSett
 	powPuzzle := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits())
 
 	// the network_key must have good entropy

@@ -49,7 +49,7 @@ func BenchmarkMessageSequence(b *testing.B) {
 		{
 			name: "worksize=20-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 20,
 				}),
 			}),
@@ -57,7 +57,7 @@ func BenchmarkMessageSequence(b *testing.B) {
 		{
 			name: "worksize=21-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 21,
 				}),
 			}),
@@ -65,7 +65,7 @@ func BenchmarkMessageSequence(b *testing.B) {
 		{
 			name: "worksize=22-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 22,
 				}),
 			}),
@@ -73,7 +73,7 @@ func BenchmarkMessageSequence(b *testing.B) {
 		{
 			name: "worksize=23-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 23,
 				}),
 			}),
@@ -107,7 +107,7 @@ func BenchmarkMessageSequence(b *testing.B) {
 
 			nowLoad := time.Now()
 			for i := 0; i < b.N; i++ {
-				_, err := LoadMessage(t.sett.GetSettings(), messages[i].ToBytes())
+				_, err := LoadMessage(t.sett, messages[i].ToBytes())
 				if err != nil {
 					b.Error(err)
 					return
@@ -163,7 +163,7 @@ func BenchmarkMessageParallel(b *testing.B) {
 		{
 			name: "worksize=20-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 20,
 				}),
 				FParallel: gomaxprocs,
@@ -172,7 +172,7 @@ func BenchmarkMessageParallel(b *testing.B) {
 		{
 			name: "worksize=21-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 21,
 				}),
 				FParallel: gomaxprocs,
@@ -181,7 +181,7 @@ func BenchmarkMessageParallel(b *testing.B) {
 		{
 			name: "worksize=22-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 22,
 				}),
 				FParallel: gomaxprocs,
@@ -190,7 +190,7 @@ func BenchmarkMessageParallel(b *testing.B) {
 		{
 			name: "worksize=23-bit",
 			sett: NewConstructSettings(&SConstructSettings{
-				FSettings: NewSettings(&SSettings{
+				ISettings: NewSettings(&SSettings{
 					FWorkSizeBits: 23,
 				}),
 				FParallel: gomaxprocs,
@@ -225,7 +225,7 @@ func BenchmarkMessageParallel(b *testing.B) {
 
 			nowLoad := time.Now()
 			for i := 0; i < b.N; i++ {
-				_, err := LoadMessage(t.sett.GetSettings(), messages[i].ToBytes())
+				_, err := LoadMessage(t.sett, messages[i].ToBytes())
 				if err != nil {
 					b.Error(err)
 					return

@@ -166,7 +166,7 @@ func TestClosedConn(t *testing.T) {
 	}
 
 	sett := layer1.NewConstructSettings(&layer1.SConstructSettings{
-		FSettings: conn.GetSettings().GetMessageSettings(),
+		ISettings: conn.GetSettings().GetMessageSettings(),
 	})
 
 	pld := []byte("aaa")
@@ -416,7 +416,7 @@ func testConn(t *testing.T, pAddr, pNetworkKey string) {
 	}
 
 	msgSett := layer1.NewConstructSettings(&layer1.SConstructSettings{
-		FSettings: conn.GetSettings().GetMessageSettings(),
+		ISettings: conn.GetSettings().GetMessageSettings(),
 	})
 
 	pld := []byte(tcBody)
