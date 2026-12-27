@@ -16,16 +16,25 @@ var (
 )
 
 const (
-	cCipherSaltSize  = 4
 	cCipherNonceSize = 12
 )
 
 const (
-	CCipherIVSize      = cCipherNonceSize + cCipherSaltSize
+	CCipherIVSize      = aes.BlockSize
 	CCipherBlockSize   = aes.BlockSize
 	CCipherAuthTagSize = aes.BlockSize
 	CCipherKeySize     = 32 // 256-bit
 )
+
+var (
+	gStaticNonce = []byte("__nonce:gp__")
+)
+
+func init() {
+	if len(gStaticNonce) != cCipherNonceSize {
+		panic("cipher: len(static_nonce) != nonce_size")
+	}
+}
 
 type sAESCipher struct {
 	fKey    []byte
@@ -40,7 +49,7 @@ func NewCipher(pKey []byte) ICipher {
 }
 
 func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
-	salt := random.NewRandom().GetBytes(cCipherSaltSize)
+	salt := random.NewRandom().GetBytes(CCipherIVSize)
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
 	key := keyBuilder.Build(p.fKey, CCipherKeySize)
@@ -55,11 +64,8 @@ func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
 		return nil
 	}
 
-	nonce := random.NewRandom().GetBytes(uint64(gcm.NonceSize())) //nolint:gosec
-	iv := bytes.Join([][]byte{salt, nonce}, []byte{})
-
-	ciphertext := gcm.Seal(nil, nonce, pMsg, iv)
-	return bytes.Join([][]byte{iv, ciphertext}, []byte{})
+	ciphertext := gcm.Seal(nil, gStaticNonce, pMsg, salt)
+	return bytes.Join([][]byte{salt, ciphertext}, []byte{})
 }
 
 func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
@@ -68,8 +74,7 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 	}
 
 	var (
-		salt       = pMsg[:cCipherSaltSize]
-		nonce      = pMsg[cCipherSaltSize:CCipherIVSize]
+		salt       = pMsg[:CCipherIVSize]
 		ciphertext = pMsg[CCipherIVSize:]
 	)
 
@@ -86,8 +91,7 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 		return nil
 	}
 
-	iv := bytes.Join([][]byte{salt, nonce}, []byte{})
-	plaintext, err := gcm.Open(nil, nonce, ciphertext, iv)
+	plaintext, err := gcm.Open(nil, gStaticNonce, ciphertext, salt)
 	if err != nil {
 		return nil
 	}

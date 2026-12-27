@@ -17,17 +17,12 @@ const (
 )
 
 const (
-	cSaltSize = 12 // salt for key generation
-)
-
-const (
-	// Salt + IV(Nonce + Salt) + AuthTag + LenData[Int32]
-	// 12 + 16 + 16 + 4 = 48 additional bytes to origin message
+	// IV + LenData[Int32] + AuthTag
+	// 16 + 4 + 16 = 36 additional bytes to origin message
 	CMessageHeadSize = 0 +
-		1*cSaltSize +
 		1*symmetric.CCipherIVSize +
-		1*symmetric.CCipherBlockSize +
-		1*encoding.CSizeUint32
+		1*encoding.CSizeUint32 +
+		1*symmetric.CCipherBlockSize
 )
 
 func init() {
@@ -101,22 +96,19 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 		return nil, nil, ErrInvalidMessageSize
 	}
 
-	listKeys := pKeysContainer.List()
-	salt := pMsg[:cSaltSize]
-
 	var (
 		decrypted bool
 		resKey    layer2.IParticipantKey
 		resMsg    []byte
 	)
 
+	listKeys := pKeysContainer.List()
 	for _, k := range listKeys {
-		keyBuilderSalt := bytes.Join([][]byte{[]byte(cStaticSalt), salt}, []byte{})
-		keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(keyBuilderSalt)
-
+		keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
 		encKey := keyBuilder.Build(k.ToBytes(), symmetric.CCipherKeySize)
-		decMsg := symmetric.NewCipher(encKey).DecryptBytes(pMsg[cSaltSize:])
-		if decMsg == nil {
+
+		decMsg := symmetric.NewCipher(encKey).DecryptBytes(pMsg)
+		if decMsg == nil || len(decMsg) < encoding.CSizeUint32 {
 			continue
 		}
 
@@ -131,7 +123,7 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 
 		decrypted = true
 		resKey = k
-		resMsg = msg[:msgSize]
+		resMsg = msg[:msgSize] // delete padding
 	}
 
 	if decrypted {
@@ -147,19 +139,14 @@ func (p *sScheme) encryptWithPadding(
 ) []byte {
 	var (
 		rand = random.NewRandom()
-		salt = rand.GetBytes(cSaltSize)
 		padd = rand.GetBytes(pPaddSize)
 	)
 
 	lenb := encoding.Uint32ToBytes(uint32(len(pMsg))) // nolint: gosec
 	data := bytes.Join([][]byte{lenb[:], pMsg, padd}, []byte{})
 
-	keyBuilderSalt := bytes.Join([][]byte{[]byte(cStaticSalt), salt}, []byte{})
-	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(keyBuilderSalt)
-
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
 	encKey := keyBuilder.Build(pKey.ToBytes(), symmetric.CCipherKeySize)
-	return bytes.Join([][]byte{
-		salt,
-		symmetric.NewCipher(encKey).EncryptBytes(data),
-	}, []byte{})
+
+	return symmetric.NewCipher(encKey).EncryptBytes(data)
 }

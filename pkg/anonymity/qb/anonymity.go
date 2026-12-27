@@ -23,8 +23,8 @@ import (
 )
 
 const (
-	// Head
-	// 8 additional bytes to origin message
+	// RequestID
+	// = 8 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*encoding.CSizeUint64
 )
