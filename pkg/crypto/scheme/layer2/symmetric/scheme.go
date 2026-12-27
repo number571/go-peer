@@ -139,15 +139,16 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 func (p *sScheme) encryptWithPadding(
 	pKey layer2.IParticipantKey,
 	pMsg []byte,
-	pPadd uint64,
+	pPaddSize uint64,
 ) []byte {
 	var (
 		rand = random.NewRandom()
 		salt = rand.GetBytes(cSaltSize)
+		padd = rand.GetBytes(pPaddSize)
 	)
 
 	lenb := encoding.Uint32ToBytes(uint32(len(pMsg))) // nolint: gosec
-	data := bytes.Join([][]byte{lenb[:], pMsg, rand.GetBytes(pPadd)}, []byte{})
+	data := bytes.Join([][]byte{lenb[:], pMsg, padd}, []byte{})
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
 	encKey := keyBuilder.Build(pKey.ToBytes(), symmetric.CCipherKeySize)
