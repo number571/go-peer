@@ -15,6 +15,14 @@ import (
 )
 
 const (
+	cStaticSalt = "__layer2:hybrid__"
+)
+
+const (
+	cSaltSize = 32 // bytes
+)
+
+const (
 	// EncKey + IV + AuthTag + J(msg,padd) + J(pkHash,salt,data,hash,sign) + PkHash + Salt + DataHash + Sign
 	// 1088 + 16 + 16 + 8 + 20 + 48 + 32 + 48 + 3309 = 4585 additional bytes to origin message
 	CMessageHeadSize = 0 +
@@ -27,10 +35,6 @@ const (
 		1*cSaltSize +
 		1*hashing.CHasherSize +
 		1*asymmetric.CDSASignSize
-)
-
-const (
-	cSaltSize = 32 // bytes
 )
 
 func init() {
@@ -154,7 +158,12 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 
 	// Validate received hash with generated hash.
 	check := hashing.NewHMACHasher(salt, bytes.Join(
-		[][]byte{pubKey.ToBytes(), p.fPrivKey.GetPubKey().ToBytes(), data},
+		[][]byte{
+			[]byte(cStaticSalt),
+			pubKey.ToBytes(),
+			p.fPrivKey.GetPubKey().ToBytes(),
+			data,
+		},
 		[]byte{},
 	)).ToBytes()
 	if !bytes.Equal(check, hash) {
@@ -189,7 +198,12 @@ func (p *sScheme) encryptWithPadding(
 
 	data := joiner.NewBytesJoiner32([][]byte{pMsg, rand.GetBytes(pPadd)})
 	hash := hashing.NewHMACHasher(salt, bytes.Join(
-		[][]byte{pkey.ToBytes(), pRecv.ToBytes(), data},
+		[][]byte{
+			[]byte(cStaticSalt),
+			pkey.ToBytes(),
+			pRecv.ToBytes(),
+			data,
+		},
 		[]byte{},
 	)).ToBytes()
 

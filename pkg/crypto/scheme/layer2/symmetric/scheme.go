@@ -13,6 +13,10 @@ import (
 )
 
 const (
+	cStaticSalt = "__layer2:symmetric__"
+)
+
+const (
 	cSaltSize = 12 // salt for key generation
 )
 
@@ -107,11 +111,11 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 	)
 
 	for _, k := range listKeys {
-		keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
-		encKey := keyBuilder.Build(k.ToBytes(), symmetric.CCipherKeySize)
+		keyBuilderSalt := bytes.Join([][]byte{[]byte(cStaticSalt), salt}, []byte{})
+		keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(keyBuilderSalt)
 
-		cipher := symmetric.NewCipher(encKey)
-		decMsg := cipher.DecryptBytes(pMsg[cSaltSize:])
+		encKey := keyBuilder.Build(k.ToBytes(), symmetric.CCipherKeySize)
+		decMsg := symmetric.NewCipher(encKey).DecryptBytes(pMsg[cSaltSize:])
 		if decMsg == nil {
 			continue
 		}
@@ -150,7 +154,9 @@ func (p *sScheme) encryptWithPadding(
 	lenb := encoding.Uint32ToBytes(uint32(len(pMsg))) // nolint: gosec
 	data := bytes.Join([][]byte{lenb[:], pMsg, padd}, []byte{})
 
-	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
+	keyBuilderSalt := bytes.Join([][]byte{[]byte(cStaticSalt), salt}, []byte{})
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(keyBuilderSalt)
+
 	encKey := keyBuilder.Build(pKey.ToBytes(), symmetric.CCipherKeySize)
 	return bytes.Join([][]byte{
 		salt,
