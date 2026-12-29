@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/number571/go-peer/pkg/crypto/hashing"
+	"github.com/number571/go-peer/pkg/crypto/keybuilder"
 	"github.com/number571/go-peer/pkg/crypto/puzzle"
 	"github.com/number571/go-peer/pkg/crypto/random"
 	"github.com/number571/go-peer/pkg/crypto/symmetric"
@@ -186,21 +187,23 @@ func TestMessage(t *testing.T) {
 }
 
 func tNewInvalidMessage1(pSett IConstructSettings, pBody []byte) IMessage {
-	sett := pSett
-	powPuzzle := puzzle.NewPoWPuzzle(sett.GetWorkSizeBits())
+	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
+	keys := keyBuilder.Build([]byte(pSett.GetNetworkKey()), symmetric.CCipherKeySize<<1)
 
-	// the network_key must have good entropy
-	cipher := symmetric.NewCipher([]byte(sett.GetNetworkKey()))
-	toProof := hashing.NewHMACHasher(cipher.ToBytes(), []byte{111}).ToBytes()
+	cipher := symmetric.NewCipher(keys[:symmetric.CCipherKeySize])
+	keyProof := keys[symmetric.CCipherKeySize:]
+
+	powPuzzle := puzzle.NewPoWPuzzle(pSett.GetWorkSizeBits())
+	toProof := hashing.NewHMACHasher(keyProof, []byte{111}).ToBytes()
 
 	proof := powPuzzle.ProofBytes(toProof, pSett.GetParallel())
 	proofBytes := encoding.Uint64ToBytes(proof)
 
+	payload := make([]byte, len(proofBytes)+len(pBody))
+	copy(payload[copy(payload, proofBytes[:]):], pBody)
+
 	return &sMessage{
-		fEncd: cipher.EncryptBytes(bytes.Join(
-			[][]byte{proofBytes[:], pBody},
-			[]byte{},
-		)),
+		fEncd:  cipher.EncryptBytes(payload),
 		fHash:  hashing.NewHasher(pBody).ToBytes(),
 		fBody:  pBody,
 		fProof: proof,

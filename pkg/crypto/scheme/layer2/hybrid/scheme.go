@@ -15,10 +15,6 @@ import (
 )
 
 const (
-	cStaticSalt = "__layer2:hybrid__"
-)
-
-const (
 	cSaltSize = 32 // bytes
 )
 
@@ -159,7 +155,6 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 	// Validate received hash with generated hash.
 	check := hashing.NewHMACHasher(salt, bytes.Join(
 		[][]byte{
-			[]byte(cStaticSalt),
 			pubKey.ToBytes(),
 			p.fPrivKey.GetPubKey().ToBytes(),
 			data,
@@ -199,7 +194,6 @@ func (p *sScheme) encryptWithPadding(
 	data := joiner.NewBytesJoiner32([][]byte{pMsg, rand.GetBytes(pPadd)})
 	hash := hashing.NewHMACHasher(salt, bytes.Join(
 		[][]byte{
-			[]byte(cStaticSalt),
 			pkey.ToBytes(),
 			pRecv.ToBytes(),
 			data,

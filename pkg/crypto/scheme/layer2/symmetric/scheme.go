@@ -4,16 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 
-	"github.com/number571/go-peer/pkg/crypto/keybuilder"
 	"github.com/number571/go-peer/pkg/crypto/random"
 	"github.com/number571/go-peer/pkg/crypto/scheme/layer2"
 	"github.com/number571/go-peer/pkg/crypto/symmetric"
 	"github.com/number571/go-peer/pkg/encoding"
-)
-
-const (
-	cStaticSalt = "__layer2:symmetric__"
 )
 
 const (
@@ -22,7 +18,7 @@ const (
 	CMessageHeadSize = 0 +
 		1*symmetric.CCipherIVSize +
 		1*encoding.CSizeUint32 +
-		1*symmetric.CCipherBlockSize
+		1*symmetric.CCipherAuthTagSize
 )
 
 func init() {
@@ -59,6 +55,9 @@ func NewScheme(pMessageSize uint64) (layer2.IScheme, error) {
 	}
 
 	scheme.fPayloadLimit = pMessageSize - structSize
+	if scheme.fPayloadLimit > math.MaxUint32 {
+		return nil, errors.Join(ErrPayloadGTUint32Size, fmt.Errorf("payload limit = %d", scheme.fPayloadLimit)) //nolint:err113
+	}
 	return scheme, nil
 }
 
@@ -75,7 +74,8 @@ func (p *sScheme) GetPayloadLimit() uint64 {
 }
 
 func (p *sScheme) EncryptMessage(pKey layer2.IParticipantKey, pMsg []byte) ([]byte, error) {
-	if _, ok := pKey.(symmetric.ICipher); !ok {
+	cipher, ok := pKey.(symmetric.ICipher)
+	if !ok {
 		return nil, ErrInvalidKeyType
 	}
 
@@ -88,7 +88,7 @@ func (p *sScheme) EncryptMessage(pKey layer2.IParticipantKey, pMsg []byte) ([]by
 		return nil, ErrLimitMessageSize
 	}
 
-	return p.encryptWithPadding(pKey, pMsg, payloadLimit-resultSize), nil
+	return p.encryptWithPadding(cipher, pMsg, payloadLimit-resultSize), nil
 }
 
 func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []byte) (layer2.IParticipantKey, []byte, error) {
@@ -96,18 +96,13 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 		return nil, nil, ErrInvalidMessageSize
 	}
 
-	var (
-		decrypted bool
-		resKey    layer2.IParticipantKey
-		resMsg    []byte
-	)
+	ciphersList, ok := getCiphersList(pKeysContainer)
+	if !ok {
+		return nil, nil, ErrInvalidKeyType
+	}
 
-	listKeys := pKeysContainer.List()
-	for _, k := range listKeys {
-		keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
-		encKey := keyBuilder.Build(k.ToBytes(), symmetric.CCipherKeySize)
-
-		decMsg := symmetric.NewCipher(encKey).DecryptBytes(pMsg)
+	for _, cipher := range ciphersList {
+		decMsg := cipher.DecryptBytes(pMsg)
 		if decMsg == nil || len(decMsg) < encoding.CSizeUint32 {
 			continue
 		}
@@ -118,22 +113,18 @@ func (p *sScheme) DecryptMessage(pKeysContainer layer2.IKeysContainer, pMsg []by
 
 		msgSize := encoding.BytesToUint32(lenb)
 		if msgSize > uint32(len(msg)) { // nolint: gosec
-			return nil, nil, ErrDecodeMessage
+			// protocol violated: invalid struct -> return key
+			return cipher, nil, ErrDecodeMessage
 		}
 
-		decrypted = true
-		resKey = k
-		resMsg = msg[:msgSize] // delete padding
+		return cipher, msg[:msgSize], nil
 	}
 
-	if decrypted {
-		return resKey, resMsg, nil
-	}
 	return nil, nil, ErrDecryptMessage
 }
 
 func (p *sScheme) encryptWithPadding(
-	pKey layer2.IParticipantKey,
+	pCipher symmetric.ICipher,
 	pMsg []byte,
 	pPaddSize uint64,
 ) []byte {
@@ -145,8 +136,20 @@ func (p *sScheme) encryptWithPadding(
 	lenb := encoding.Uint32ToBytes(uint32(len(pMsg))) // nolint: gosec
 	data := bytes.Join([][]byte{lenb[:], pMsg, padd}, []byte{})
 
-	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt([]byte(cStaticSalt))
-	encKey := keyBuilder.Build(pKey.ToBytes(), symmetric.CCipherKeySize)
+	return pCipher.EncryptBytes(data)
+}
 
-	return symmetric.NewCipher(encKey).EncryptBytes(data)
+func getCiphersList(pKeysContainer layer2.IKeysContainer) ([]symmetric.ICipher, bool) {
+	listKeys := pKeysContainer.List()
+	result := make([]symmetric.ICipher, 0, len(listKeys))
+
+	for _, k := range listKeys {
+		cipher, ok := k.(symmetric.ICipher)
+		if !ok {
+			return nil, false
+		}
+		result = append(result, cipher)
+	}
+
+	return result, true
 }

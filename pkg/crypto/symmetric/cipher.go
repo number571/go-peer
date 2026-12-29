@@ -16,14 +16,15 @@ var (
 )
 
 const (
-	cCipherNonceSize = 12
+	cCipherNonceSize     = 12
+	cCipherCommitTagSize = 16 // countering an attack `Invisible Salamanders`
+	CCipherKeySize       = 32 // 256-bit
 )
 
 const (
 	CCipherIVSize      = aes.BlockSize
 	CCipherBlockSize   = aes.BlockSize
 	CCipherAuthTagSize = aes.BlockSize
-	CCipherKeySize     = 32 // 256-bit
 )
 
 var (
@@ -42,9 +43,10 @@ type sAESCipher struct {
 }
 
 func NewCipher(pKey []byte) ICipher {
+	keyCopy := bytes.Clone(pKey)
 	return &sAESCipher{
-		fKey:    pKey,
-		fHasher: hashing.NewHMACHasher(pKey, []byte("__cipher__")),
+		fKey:    keyCopy,
+		fHasher: hashing.NewHMACHasher(keyCopy, []byte("__cipher__")),
 	}
 }
 
@@ -52,9 +54,12 @@ func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
 	salt := random.NewRandom().GetBytes(CCipherIVSize)
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
-	key := keyBuilder.Build(p.fKey, CCipherKeySize)
+	keyMaterial := keyBuilder.Build(p.fKey, CCipherKeySize+cCipherCommitTagSize)
 
-	block, err := aes.NewCipher(key)
+	encKey := keyMaterial[:CCipherKeySize]
+	commitTag := keyMaterial[CCipherKeySize:]
+
+	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil
 	}
@@ -64,7 +69,11 @@ func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
 		return nil
 	}
 
-	ciphertext := gcm.Seal(nil, gStaticNonce, pMsg, salt)
+	var aad [CCipherIVSize + cCipherCommitTagSize]byte
+	copy(aad[:CCipherIVSize], salt)
+	copy(aad[CCipherIVSize:], commitTag)
+
+	ciphertext := gcm.Seal(nil, gStaticNonce, pMsg, aad[:])
 	return bytes.Join([][]byte{salt, ciphertext}, []byte{})
 }
 
@@ -79,9 +88,12 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 	)
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
-	key := keyBuilder.Build(p.fKey, CCipherKeySize)
+	keyMaterial := keyBuilder.Build(p.fKey, CCipherKeySize+cCipherCommitTagSize)
 
-	block, err := aes.NewCipher(key)
+	encKey := keyMaterial[:CCipherKeySize]
+	commitTag := keyMaterial[CCipherKeySize:]
+
+	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil
 	}
@@ -91,7 +103,11 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 		return nil
 	}
 
-	plaintext, err := gcm.Open(nil, gStaticNonce, ciphertext, salt)
+	var aad [CCipherIVSize + cCipherCommitTagSize]byte
+	copy(aad[:CCipherIVSize], salt)
+	copy(aad[CCipherIVSize:], commitTag)
+
+	plaintext, err := gcm.Open(nil, gStaticNonce, ciphertext, aad[:])
 	if err != nil {
 		return nil
 	}
@@ -100,7 +116,7 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 }
 
 func (p *sAESCipher) ToBytes() []byte {
-	return p.fKey
+	return bytes.Clone(p.fKey)
 }
 
 func (p *sAESCipher) ToString() string {

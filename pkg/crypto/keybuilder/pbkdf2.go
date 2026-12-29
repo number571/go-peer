@@ -2,7 +2,7 @@ package keybuilder
 
 import (
 	"crypto/pbkdf2"
-	"crypto/sha512"
+	"encoding/binary"
 	"fmt"
 	"hash"
 )
@@ -11,11 +11,20 @@ var (
 	_ IKDF = PBKDF2
 )
 
-func PBKDF2(h func() hash.Hash, secret, salt []byte, iters, keyLength int) []byte {
+func PBKDF2(h func() hash.Hash, secret, salt []byte, info string, iters, keyLength int) []byte {
+	resultSalt := salt
+	if info != "" {
+		// add length for secure use salt+info with inline
+		buf := make([]byte, 0, 4+len(salt)+len(info))
+		buf = binary.BigEndian.AppendUint32(buf, uint32(len(salt))) //nolint:gosec
+		buf = append(buf, salt...)
+		buf = append(buf, info...)
+		resultSalt = buf
+	}
 	result, err := pbkdf2.Key(
-		sha512.New,
+		h,
 		string(secret),
-		salt,
+		resultSalt,
 		iters,
 		keyLength, //nolint:gosec
 	)

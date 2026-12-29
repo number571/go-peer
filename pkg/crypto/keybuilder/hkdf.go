@@ -2,7 +2,6 @@ package keybuilder
 
 import (
 	"crypto/hkdf"
-	"crypto/sha512"
 	"fmt"
 	"hash"
 )
@@ -11,12 +10,12 @@ var (
 	_ IKDF = HKDF
 )
 
-func HKDF(h func() hash.Hash, secret, salt []byte, _, keyLength int) []byte {
+func HKDF(h func() hash.Hash, secret, salt []byte, info string, _, keyLength int) []byte {
 	result, err := hkdf.Key(
-		sha512.New,
+		h,
 		secret,
 		salt,
-		"",        // not used
+		info,
 		keyLength, //nolint:gosec
 	)
 	if err != nil {

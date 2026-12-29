@@ -19,4 +19,5 @@ var (
 	ErrInvalidMessageSize   = &SError{"invalidmessage size"}
 	ErrDecodeMessage        = &SError{"decode message"}
 	ErrStructGTEMessageSize = &SError{"struct >= message size"}
+	ErrPayloadGTUint32Size  = &SError{"payload > uint32 size"}
 )
