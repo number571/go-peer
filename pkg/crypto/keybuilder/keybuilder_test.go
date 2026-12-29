@@ -2,6 +2,7 @@ package keybuilder
 
 import (
 	"bytes"
+	"math"
 	"testing"
 
 	"github.com/number571/go-peer/pkg/encoding"
@@ -10,6 +11,30 @@ import (
 const (
 	tcKeySize = 32
 )
+
+func TestPanicHKDF(t *testing.T) {
+	t.Parallel()
+
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("nothing panics")
+		}
+	}()
+
+	_ = NewKeyBuilder(HKDF).Build([]byte{}, math.MaxInt32)
+}
+
+func TestPanicPBKDF2(t *testing.T) {
+	t.Parallel()
+
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("nothing panics")
+		}
+	}()
+
+	_ = NewKeyBuilder(PBKDF2).Build([]byte{}, 0)
+}
 
 func TestKeyBuilder(t *testing.T) {
 	t.Parallel()
