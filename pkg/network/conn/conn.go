@@ -85,8 +85,7 @@ func (p *sConn) ReadMessage(pCtx context.Context, pChRead chan<- struct{}) (laye
 }
 
 func (p *sConn) sendBytes(pCtx context.Context, pBytes []byte) error {
-	bytesPtr := uint64(len(pBytes))
-	for bytesPtr != 0 {
+	for len(pBytes) != 0 {
 		select {
 		case <-pCtx.Done():
 			return pCtx.Err()
@@ -94,14 +93,11 @@ func (p *sConn) sendBytes(pCtx context.Context, pBytes []byte) error {
 			if err := p.fSocket.SetWriteDeadline(time.Now().Add(p.fSettings.GetWriteTimeout())); err != nil {
 				return errors.Join(ErrSetWriteDeadline, err)
 			}
-
-			n, err := p.fSocket.Write(pBytes[:bytesPtr])
+			n, err := p.fSocket.Write(pBytes)
 			if err != nil {
 				return errors.Join(ErrWriteToSocket, err)
 			}
-
-			bytesPtr -= uint64(n) //nolint:gosec
-			pBytes = pBytes[:bytesPtr]
+			pBytes = pBytes[n:]
 		}
 	}
 	return nil

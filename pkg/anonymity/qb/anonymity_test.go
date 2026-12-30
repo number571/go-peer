@@ -425,7 +425,7 @@ func TestHandleWrapper(t *testing.T) {
 		t.Fatal("got success code with invalid message body")
 	}
 
-	_ = node.fKVDatavase.Close()
+	_ = node.fKVDatabase.Close()
 	netMsg41 := node.testNewNetworkMessage(sett, msg4)
 	if err := handler(ctx, netMsg41); err == nil {
 		t.Fatal("got success code with closed database")

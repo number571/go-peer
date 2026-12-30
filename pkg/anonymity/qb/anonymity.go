@@ -40,7 +40,7 @@ type sNode struct {
 	fHandlerF      IHandlerF
 	fLogger        logger.ILogger
 	fAdapter       adapters.IAdapter
-	fKVDatavase    database.IKVDatabase
+	fKVDatabase    database.IKVDatabase
 	fQBProcessor   queue.IQBProblemProcessor
 	fKeysContainer layer2.IKeysContainer
 	fHandleRoutes  map[uint32]IHandlerF
@@ -62,7 +62,7 @@ func NewNode(
 		fHandlerF:      pHandlerF,
 		fLogger:        pLogger,
 		fAdapter:       pAdapter,
-		fKVDatavase:    pKVDatavase,
+		fKVDatabase:    pKVDatavase,
 		fQBProcessor:   pQBProcessor,
 		fKeysContainer: pKeysContainer,
 		fHandleRoutes:  make(map[uint32]IHandlerF, 64),
@@ -155,7 +155,7 @@ func (p *sNode) GetAdapter() adapters.IAdapter {
 }
 
 func (p *sNode) GetKVDatabase() database.IKVDatabase {
-	return p.fKVDatavase
+	return p.fKVDatabase
 }
 
 func (p *sNode) GetQBProcessor() queue.IQBProblemProcessor {
@@ -439,7 +439,7 @@ func (p *sNode) produceMessage(
 func (p *sNode) storeHashIntoDatabase(pLogBuilder anon_logger.ILogBuilder, pNetMsg layer1.IMessage) error {
 	// check already received data by hash
 	hash := pNetMsg.GetHash()
-	_, err := p.fKVDatavase.Get(hash)
+	_, err := p.fKVDatabase.Get(hash)
 	if err == nil {
 		p.fLogger.PushInfo(pLogBuilder.WithType(anon_logger.CLogInfoExist))
 		return ErrHashAlreadyExist
@@ -449,7 +449,7 @@ func (p *sNode) storeHashIntoDatabase(pLogBuilder anon_logger.ILogBuilder, pNetM
 		return errors.Join(ErrGetHashFromDB, err)
 	}
 	// set hash to database with new address
-	if err := p.fKVDatavase.Set(hash, []byte{}); err != nil {
+	if err := p.fKVDatabase.Set(hash, []byte{}); err != nil {
 		p.fLogger.PushErro(pLogBuilder.WithType(anon_logger.CLogErroDatabaseSet))
 		return errors.Join(ErrSetHashIntoDB, err)
 	}

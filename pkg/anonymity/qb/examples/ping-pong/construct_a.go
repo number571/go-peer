@@ -16,7 +16,6 @@ import (
 	"github.com/number571/go-peer/pkg/crypto/scheme/layer1"
 	"github.com/number571/go-peer/pkg/crypto/scheme/layer2"
 	"github.com/number571/go-peer/pkg/crypto/scheme/layer2/hybrid"
-	"github.com/number571/go-peer/pkg/encoding"
 	"github.com/number571/go-peer/pkg/logger"
 	"github.com/number571/go-peer/pkg/network"
 	"github.com/number571/go-peer/pkg/network/conn"
@@ -143,25 +142,3 @@ func exchangeKeys(node1, node2 *sNode) (layer2.IParticipantKey, layer2.IParticip
 
 	return pubKey1, pubKey2
 }
-
-var (
-	handler = func(ctx context.Context, n anonymity.INode, pKey layer2.IParticipantKey, b []byte) ([]byte, error) {
-		numBytes := [encoding.CSizeUint64]byte{}
-		copy(numBytes[:], b)
-
-		num := encoding.BytesToUint64(numBytes)
-		msg := "ping"
-		if num%2 == 1 {
-			msg = "pong"
-		}
-		fmt.Printf("%s-%d\n", msg, num)
-
-		numBytes = encoding.Uint64ToBytes(num + 1)
-		_ = n.SendPayload(
-			ctx,
-			pKey,
-			numBytes[:],
-		)
-		return nil, nil
-	}
-)
