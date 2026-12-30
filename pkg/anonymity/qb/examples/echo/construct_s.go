@@ -25,9 +25,8 @@ import (
 )
 
 const (
-	networkMask = uint32(0x11223344)
-	msgSize     = uint64(128)
-	workSize    = uint64(10)
+	msgSize  = uint64(128)
+	workSize = uint64(10)
 )
 
 type sNode struct {

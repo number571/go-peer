@@ -43,7 +43,6 @@ type sNode struct {
 	fKVDatabase    database.IKVDatabase
 	fQBProcessor   queue.IQBProblemProcessor
 	fKeysContainer layer2.IKeysContainer
-	fHandleRoutes  map[uint32]IHandlerF
 	fHandleActions map[string]chan []byte
 }
 
@@ -65,7 +64,6 @@ func NewNode(
 		fKVDatabase:    pKVDatavase,
 		fQBProcessor:   pQBProcessor,
 		fKeysContainer: pKeysContainer,
-		fHandleRoutes:  make(map[uint32]IHandlerF, 64),
 		fHandleActions: make(map[string]chan []byte, 64),
 	}
 }

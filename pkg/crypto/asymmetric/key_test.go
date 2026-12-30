@@ -119,7 +119,7 @@ func TestPubKey(t *testing.T) {
 	kemPubKey := NewKEMPrivKey().GetPubKey()
 	signerPubKey := NewDSAPrivKey().GetPubKey()
 
-	keychain := NewPubKey(kemPubKey, signerPubKey)
+	keychain := newPubKey(kemPubKey, signerPubKey)
 	if !bytes.Equal(kemPubKey.ToBytes(), keychain.GetKEMPubKey().ToBytes()) {
 		t.Fatal("invalid kem pub key (1)")
 	}

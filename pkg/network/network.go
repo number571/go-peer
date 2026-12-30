@@ -138,16 +138,15 @@ func (p *sNode) Run(pCtx context.Context) error {
 				return errors.Join(ErrListenerAccept, err)
 			}
 
-			if p.hasMaxConnSize() {
+			address := tconn.RemoteAddr().String()
+			c := conn.LoadConn(p.fSettings.GetConnSettings(), tconn)
+
+			if err := p.trySetConnection(address, c); err != nil {
 				_ = tconn.Close()
 				continue
 			}
 
-			conn := conn.LoadConn(p.fSettings.GetConnSettings(), tconn)
-			address := tconn.RemoteAddr().String()
-
-			p.setConnection(address, conn)
-			go p.handleConn(pCtx, address, conn)
+			go p.handleConn(pCtx, address, c)
 		}
 	}
 }
@@ -168,12 +167,8 @@ func (p *sNode) GetConnections() map[string]conn.IConn {
 // Connects to the node at the specified address and automatically starts reading all incoming messages.
 // Checks the number of connections.
 func (p *sNode) AddConnection(pCtx context.Context, pAddress string) error {
-	if p.hasMaxConnSize() {
-		return ErrHasLimitConnections
-	}
-
-	if _, ok := p.getConnection(pAddress); ok {
-		return ErrConnectionIsExist
+	if err := p.validateNewConnection(pAddress); err != nil {
+		return err
 	}
 
 	sett := p.fSettings.GetConnSettings()
@@ -182,9 +177,40 @@ func (p *sNode) AddConnection(pCtx context.Context, pAddress string) error {
 		return errors.Join(ErrAddConnections, err)
 	}
 
-	p.setConnection(pAddress, conn)
-	go p.handleConn(pCtx, pAddress, conn)
+	if err := p.trySetConnection(pAddress, conn); err != nil {
+		return err
+	}
 
+	go p.handleConn(pCtx, pAddress, conn)
+	return nil
+}
+
+func (p *sNode) trySetConnection(pAddress string, pConn conn.IConn) error {
+	p.fMutex.Lock()
+	defer p.fMutex.Unlock()
+
+	if err := p._validateNewConnection(pAddress); err != nil {
+		return err
+	}
+	p.fConnections[pAddress] = pConn
+	return nil
+}
+
+func (p *sNode) validateNewConnection(pAddress string) error {
+	p.fMutex.RLock()
+	defer p.fMutex.RUnlock()
+
+	return p._validateNewConnection(pAddress)
+}
+
+func (p *sNode) _validateNewConnection(pAddress string) error {
+	maxConns := p.fSettings.GetMaxConnects()
+	if uint64(len(p.fConnections)) >= maxConns {
+		return ErrHasLimitConnections
+	}
+	if _, ok := p.fConnections[pAddress]; ok {
+		return ErrConnectionIsExist
+	}
 	return nil
 }
 
@@ -288,32 +314,6 @@ func (p *sNode) handleMessage(pCtx context.Context, pConn conn.IConn, pMsg layer
 	}
 	err := p.fHandlerF(pCtx, p, pConn, pMsg)
 	return err == nil // function error = protocol error
-}
-
-// Checks the current number of connections with the limit.
-func (p *sNode) hasMaxConnSize() bool {
-	p.fMutex.RLock()
-	defer p.fMutex.RUnlock()
-
-	maxConns := p.fSettings.GetMaxConnects()
-	return uint64(len(p.fConnections)) >= maxConns
-}
-
-// Saves the connection to the map.
-func (p *sNode) getConnection(pAddress string) (conn.IConn, bool) {
-	p.fMutex.RLock()
-	defer p.fMutex.RUnlock()
-
-	conn, ok := p.fConnections[pAddress]
-	return conn, ok
-}
-
-// Saves the connection to the map.
-func (p *sNode) setConnection(pAddress string, pConn conn.IConn) {
-	p.fMutex.Lock()
-	defer p.fMutex.Unlock()
-
-	p.fConnections[pAddress] = pConn
 }
 
 // Sets the listener.

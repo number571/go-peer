@@ -9,7 +9,6 @@ import (
 )
 
 const (
-	serviceHeader  = 0xDEADBEAF
 	serviceAddress = ":8080"
 )
 

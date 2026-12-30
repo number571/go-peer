@@ -70,16 +70,19 @@ func TestLogger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err.Error())
 	}
+	defer func() { _ = fileInfo.Close() }()
 
 	fileWarn, err := os.OpenFile(tcPathWarning, os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		t.Fatal(err.Error())
 	}
+	defer func() { _ = fileWarn.Close() }()
 
 	fileErro, err := os.OpenFile(tcPathError, os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		t.Fatal(err.Error())
 	}
+	defer func() { _ = fileErro.Close() }()
 
 	logger := NewLogger(
 		NewSettings(&SSettings{

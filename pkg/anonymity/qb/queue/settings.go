@@ -42,7 +42,7 @@ func (p *sSettings) mustNotNull() ISettings {
 	if p.FConsumersCap == 0 {
 		panic(`p.FConsumersCap == 0`)
 	}
-	// p.FSwitchRandomKeyAfterIter, p.FNetworkMask can be = 0
+	// p.FSwitchRandomKeyAfterIter can be = 0
 	return p
 }
 

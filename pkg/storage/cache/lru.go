@@ -16,6 +16,9 @@ type sLRUCache struct {
 }
 
 func NewLRUCache(pCapacity uint64) ILRUCache {
+	if pCapacity == 0 {
+		panic("lru: capacity = 0")
+	}
 	return &sLRUCache{
 		fQueue: make([]string, pCapacity),
 		fMap:   make(map[string]interface{}, pCapacity),

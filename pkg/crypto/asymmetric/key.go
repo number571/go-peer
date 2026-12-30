@@ -53,10 +53,13 @@ func NewPrivKey() IPrivKey {
 }
 
 func newPrivKey(pKEM IKEMPrivKey, pSign IDSAPrivKey) IPrivKey {
+	if pKEM == nil || pSign == nil {
+		return nil
+	}
 	return &sPrivKey{
 		fKEM:    pKEM,
 		fSigner: pSign,
-		fPubKey: NewPubKey(pKEM.GetPubKey(), pSign.GetPubKey()),
+		fPubKey: newPubKey(pKEM.GetPubKey(), pSign.GetPubKey()),
 	}
 }
 
@@ -111,7 +114,10 @@ func (p *sPrivKey) GetDSAPrivKey() IDSAPrivKey {
 	return p.fSigner
 }
 
-func NewPubKey(pKEM IKEMPubKey, pSigner IDSAPubKey) IPubKey {
+func newPubKey(pKEM IKEMPubKey, pSigner IDSAPubKey) IPubKey {
+	if pKEM == nil || pSigner == nil {
+		return nil
+	}
 	pubKeyChain := &sPubKey{
 		fKEM:    pKEM,
 		fSigner: pSigner,
@@ -145,7 +151,7 @@ func LoadPubKey(pKeychain interface{}) IPubKey {
 		return nil
 	}
 
-	return NewPubKey(
+	return newPubKey(
 		LoadKEMPubKey(keychainBytes[:CKEMPubKeySize]),
 		LoadDSAPubKey(keychainBytes[CKEMPubKeySize:]),
 	)

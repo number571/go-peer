@@ -8,7 +8,6 @@ import (
 
 const (
 	nodeAddress = "127.0.0.1:8080"
-	nodeRouter  = uint32(0xA557711A)
 )
 
 func init() {
