@@ -1,7 +1,6 @@
 package conn
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -156,33 +155,23 @@ func (p *sConn) recvHeadBytes(
 }
 
 func (p *sConn) recvDataBytes(pCtx context.Context, pMustLen uint32, pInitTimeout time.Duration) ([]byte, error) {
-	dataRaw := make([]byte, 0, pMustLen)
+	dataRaw := make([]byte, pMustLen)
 
 	if err := p.fSocket.SetReadDeadline(time.Now().Add(pInitTimeout)); err != nil {
 		return nil, errors.Join(ErrSetReadDeadline, err)
 	}
 
-	mustLen := pMustLen
-	for mustLen != 0 {
+	var offset uint32
+	for offset < pMustLen {
 		select {
 		case <-pCtx.Done():
 			return nil, pCtx.Err()
 		default:
-			buffer := make([]byte, mustLen)
-			n, err := p.fSocket.Read(buffer)
+			n, err := p.fSocket.Read(dataRaw[offset:])
 			if err != nil {
 				return nil, errors.Join(ErrReadFromSocket, err)
 			}
-
-			dataRaw = bytes.Join(
-				[][]byte{
-					dataRaw,
-					buffer[:n],
-				},
-				[]byte{},
-			)
-
-			mustLen -= uint32(n) //nolint:gosec
+			offset += uint32(n) //nolint:gosec
 
 			if err := p.fSocket.SetReadDeadline(time.Now().Add(p.fSettings.GetReadTimeout())); err != nil {
 				return nil, errors.Join(ErrSetReadDeadline, err)

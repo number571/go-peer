@@ -26,6 +26,7 @@ const (
 	CLogWarnUnknownRoute
 	CLogWarnIncorrectResponse
 	CLogWarnIncorrectLayer1
+	CLogWarnQueueTasksOverflow
 
 	// ERRO
 	CLogErroDatabaseGet

@@ -27,10 +27,9 @@ const (
 	// = 8 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*encoding.CSizeUint64
-)
 
-var (
-	_ INode = &sNode{}
+	cWorkersCap      = 16
+	cWorkerQueueSize = 64
 )
 
 type sNode struct {
@@ -44,6 +43,14 @@ type sNode struct {
 	fQBProcessor   queue.IQBProblemProcessor
 	fKeysContainer layer2.IKeysContainer
 	fHandleActions map[string]chan []byte
+	fRequestQueue  chan sRequestTask
+}
+
+type sRequestTask struct {
+	fLogBuilder anon_logger.ILogBuilder
+	fSender     layer2.IParticipantKey
+	fHead       uint64
+	fBody       []byte
 }
 
 func NewNode(
@@ -65,6 +72,7 @@ func NewNode(
 		fQBProcessor:   pQBProcessor,
 		fKeysContainer: pKeysContainer,
 		fHandleActions: make(map[string]chan []byte, 64),
+		fRequestQueue:  make(chan sRequestTask, cWorkerQueueSize),
 	}
 }
 
@@ -77,11 +85,19 @@ func (p *sNode) Run(pCtx context.Context) error {
 	chCtx, cancel := context.WithCancel(pCtx)
 	defer cancel()
 
+	// count of services
 	const N = 3
 
 	errs := make([]error, N)
 	wg := &sync.WaitGroup{}
-	wg.Add(N)
+	wg.Add(N + cWorkersCap)
+
+	for i := 0; i < cWorkersCap; i++ {
+		go func() {
+			defer wg.Done()
+			p.runRequestWorker(chCtx)
+		}()
+	}
 
 	go func() {
 		defer func() { wg.Done(); cancel() }()
@@ -136,6 +152,17 @@ func (p *sNode) runConsumer(pCtx context.Context) error {
 			}
 			// internal logger
 			_ = p.consumeMessage(pCtx, netMsg)
+		}
+	}
+}
+
+func (p *sNode) runRequestWorker(pCtx context.Context) {
+	for {
+		select {
+		case <-pCtx.Done():
+			return
+		case task := <-p.fRequestQueue:
+			p.processRequestTask(pCtx, task)
 		}
 	}
 }
@@ -339,6 +366,26 @@ func (p *sNode) handleResponse(
 	}
 }
 
+func (p *sNode) processRequestTask(pCtx context.Context, pTask sRequestTask) {
+	// response can be nil
+	resp, err := p.fHandlerF(pCtx, p, pTask.fSender, pTask.fBody)
+	if err != nil {
+		p.fLogger.PushWarn(pTask.fLogBuilder.WithType(anon_logger.CLogWarnIncorrectResponse))
+		return
+	}
+	if resp == nil {
+		p.fLogger.PushInfo(pTask.fLogBuilder.WithType(anon_logger.CLogInfoWithoutResponse))
+		return
+	}
+	// create response and put this to the queue
+	// internal logger
+	_ = p.enqueuePayload(
+		pTask.fLogBuilder,
+		pTask.fSender,
+		payload.NewPayload64(setResponseBit(pTask.fHead), resp),
+	)
+}
+
 func (p *sNode) handleRequest(
 	pCtx context.Context,
 	pLogBuilder anon_logger.ILogBuilder,
@@ -346,24 +393,20 @@ func (p *sNode) handleRequest(
 	pHead uint64,
 	pBody []byte,
 ) {
-	// response can be nil
-	resp, err := p.fHandlerF(pCtx, p, pSender, pBody)
-	if err != nil {
-		p.fLogger.PushWarn(pLogBuilder.WithType(anon_logger.CLogWarnIncorrectResponse))
-		return
+	task := sRequestTask{
+		fLogBuilder: pLogBuilder,
+		fSender:     pSender,
+		fHead:       pHead,
+		fBody:       pBody,
 	}
-	if resp == nil {
-		p.fLogger.PushInfo(pLogBuilder.WithType(anon_logger.CLogInfoWithoutResponse))
+	select {
+	case <-pCtx.Done():
 		return
+	case p.fRequestQueue <- task:
+		// success
+	default:
+		p.fLogger.PushWarn(pLogBuilder.WithType(anon_logger.CLogWarnQueueTasksOverflow))
 	}
-
-	// create response and put this to the queue
-	// internal logger
-	_ = p.enqueuePayload(
-		pLogBuilder,
-		pSender,
-		payload.NewPayload64(setResponseBit(pHead), resp),
-	)
 }
 
 func (p *sNode) enqueuePayload(

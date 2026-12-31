@@ -131,6 +131,7 @@ func (p *sQBProblemProcessor) runMainPoolFiller(pCtx context.Context, pCancel fu
 			continue
 		case msg := <-p.fMainPool.fRawQueue[i]:
 			if err := p.pushMessage(pCtx, p.fMainPool.fQueue, msg); err != nil {
+				atomic.AddInt64(&p.fMainPool.fCount, -1)
 				return
 			}
 		}
@@ -230,7 +231,12 @@ func (p *sQBProblemProcessor) fillRandPool(pCtx context.Context) error {
 		panic(err)
 	}
 
-	return p.pushMessage(pCtx, p.fRandPool.fQueue, msg)
+	if err := p.pushMessage(pCtx, p.fRandPool.fQueue, msg); err != nil {
+		atomic.AddInt64(&p.fRandPool.fCount, -1)
+		return err
+	}
+
+	return nil
 }
 
 func (p *sQBProblemProcessor) pushMessage(pCtx context.Context, pQueue chan<- layer1.IMessage, pMsg []byte) error {
@@ -245,7 +251,11 @@ func (p *sQBProblemProcessor) pushMessage(pCtx context.Context, pQueue chan<- la
 	case <-pCtx.Done():
 		return pCtx.Err()
 	case netMsg := <-chNetMsg:
-		pQueue <- netMsg
-		return nil
+		select {
+		case <-pCtx.Done():
+			return pCtx.Err()
+		case pQueue <- netMsg:
+			return nil
+		}
 	}
 }
