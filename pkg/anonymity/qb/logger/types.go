@@ -5,10 +5,6 @@ type (
 )
 
 const (
-	CLogFinal = CLogErroDatabaseSet
-)
-
-const (
 	// Base (can be in >1 more state)
 	CLogBaseBroadcast ILogType = iota + 1
 	CLogBaseEnqueueRequest
@@ -31,6 +27,9 @@ const (
 	// ERRO
 	CLogErroDatabaseGet
 	CLogErroDatabaseSet
+
+	// End of logs
+	CLogFinal
 )
 
 type ILogBuilder interface {
