@@ -1,15 +1,16 @@
 package joiner
 
 import (
+	"github.com/number571/go-peer/pkg/encoding"
 	"github.com/number571/go-peer/pkg/payload"
 )
 
-const (
-	cAllocBytes = 4096
-)
-
 func NewBytesJoiner32(pBytesSlice [][]byte) []byte {
-	p := make([]byte, 0, cAllocBytes)
+	totalSize := 0
+	for _, b := range pBytesSlice {
+		totalSize += encoding.CSizeUint32 + len(b)
+	}
+	p := make([]byte, 0, totalSize)
 	for _, b := range pBytesSlice {
 		p = append(
 			p,
@@ -23,7 +24,7 @@ func NewBytesJoiner32(pBytesSlice [][]byte) []byte {
 }
 
 func LoadBytesJoiner32(pJoinerBytes []byte) ([][]byte, error) {
-	p := make([][]byte, 0, cAllocBytes)
+	p := make([][]byte, 0, 8)
 
 	for len(pJoinerBytes) != 0 {
 		pld := payload.LoadPayload32(pJoinerBytes)
@@ -38,7 +39,7 @@ func LoadBytesJoiner32(pJoinerBytes []byte) ([][]byte, error) {
 			return nil, ErrInvalidLength
 		}
 
-		pbuf := make([]byte, len(pBytes[:pLen]))
+		pbuf := make([]byte, pLen)
 		copy(pbuf, pBytes[:pLen])
 
 		p = append(p, pbuf)

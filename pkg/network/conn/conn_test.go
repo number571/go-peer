@@ -302,7 +302,7 @@ func TestRecvDataBytes(t *testing.T) {
 	rawConn.readDlError = true
 	go func() {
 		ctx := context.Background()
-		if _, err := conn.recvHeadBytes(ctx, ch, 5*time.Second); err == nil {
+		if _, err := conn.ReadMessage(ctx, ch); err == nil {
 			t.Error("success recv data bytes with invalid conn 2")
 		}
 	}()

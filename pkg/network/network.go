@@ -56,12 +56,10 @@ func (p *sNode) BroadcastMessage(pCtx context.Context, pMsg layer1.IMessage) err
 	connections := p.GetConnections()
 	lenConnections := len(connections)
 
-	// can't broadcast message to the network if len(connections) = 0
 	if lenConnections == 0 {
 		return ErrNoConnections
 	}
 
-	// node can redirect received message
 	hash := encoding.HexEncode(pMsg.GetHash())
 	_ = p.fCacheSetter.Set(hash, []byte{})
 
@@ -72,14 +70,13 @@ func (p *sNode) BroadcastMessage(pCtx context.Context, pMsg layer1.IMessage) err
 	i := 0
 
 	for a, c := range connections {
-		chErr := make(chan error, 1)
-
-		go func(c conn.IConn) {
-			chErr <- c.WriteMessage(pCtx, pMsg)
-		}(c)
-
-		go func(i int, a string) {
+		go func(i int, a string, c conn.IConn) {
 			defer wg.Done()
+
+			chErr := make(chan error, 1)
+			go func() {
+				chErr <- c.WriteMessage(pCtx, pMsg)
+			}()
 
 			timer := time.NewTimer(p.fSettings.GetWriteTimeout())
 			defer timer.Stop()
@@ -87,19 +84,17 @@ func (p *sNode) BroadcastMessage(pCtx context.Context, pMsg layer1.IMessage) err
 			select {
 			case <-pCtx.Done():
 				listErr[i] = pCtx.Err()
+				_ = p.DelConnection(a)
 			case <-timer.C:
 				listErr[i] = ErrWriteTimeout
+				_ = p.DelConnection(a)
 			case err := <-chErr:
-				if err == nil {
-					return
+				if err != nil {
+					listErr[i] = errors.Join(ErrBroadcastMessage, err)
+					_ = p.DelConnection(a)
 				}
-				listErr[i] = errors.Join(ErrBroadcastMessage, err)
 			}
-
-			// if got error -> delete connection
-			_ = p.DelConnection(a)
-		}(i, a)
-
+		}(i, a, c)
 		i++
 	}
 
