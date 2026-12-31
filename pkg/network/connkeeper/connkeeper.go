@@ -54,31 +54,24 @@ func (p *sConnKeeper) Run(pCtx context.Context) error {
 }
 
 func (p *sConnKeeper) tryConnectToAll(pCtx context.Context) {
-	chConnected := make(chan struct{}, 1)
+	connList := p.fSettings.GetConnections()
+	mapConns := p.fNode.GetConnections()
 
-	go func() {
-		connList := p.fSettings.GetConnections()
-		mapConns := p.fNode.GetConnections()
-
-		wg := sync.WaitGroup{}
-		wg.Add(len(connList))
-
-		for _, addr := range connList {
-			go func(addr string) {
-				defer wg.Done()
-				if _, ok := mapConns[addr]; ok {
-					return
-				}
-				_ = p.fNode.AddConnection(pCtx, addr)
-			}(addr)
+	wg := sync.WaitGroup{}
+	for _, addr := range connList {
+		if _, ok := mapConns[addr]; ok {
+			continue
+		}
+		if pCtx.Err() != nil {
+			break
 		}
 
-		wg.Wait()
-		chConnected <- struct{}{}
-	}()
-
-	select {
-	case <-pCtx.Done():
-	case <-chConnected:
+		wg.Add(1)
+		go func(addr string) {
+			defer wg.Done()
+			_ = p.fNode.AddConnection(pCtx, addr)
+		}(addr)
 	}
+
+	wg.Wait()
 }

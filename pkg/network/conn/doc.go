@@ -5,7 +5,7 @@
 
 	L(M) || M
 	where
-		L - length (uint64)
+		L - length (uint32)
 		M - message bytes
 */
 package conn
