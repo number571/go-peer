@@ -2,14 +2,20 @@
 
 <!-- ... -->
 
-## v1.8.1~
+## v1.8.2~
 
 *??? ??, ????*
+
+<!-- ... -->
+
+## v1.8.1
+
+*January 02, 2027*
 
 ### CHANGES
 
 - `pkg/crypto/symmetric`: cCipherCommitTagSize 16 -> 32 byte
-- `pkg/crypto/symmetric`: change AES-GCM -> AES-CTR + HMAC
+- `pkg/crypto/symmetric`: change AES-GCM -> (AES-CTR + HMAC)
 
 <!-- ... -->
 
