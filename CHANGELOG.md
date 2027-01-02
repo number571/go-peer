@@ -2,18 +2,36 @@
 
 <!-- ... -->
 
-## v1.7.21~
+## v1.7.22~
 
 *??? ??, ????*
+
+<!-- ... -->
+
+## v1.7.21
+
+*January 02, 2027*
+
+### IMPROVEMENTS
+
+- `pkg/crypto/keybuilder`: change alg usage
+- `pkg/crypto/keybuilder`: add HKDF
+- `pkg/crypto/random/validator`: add BitRandomnessValidator
 
 ### CHANGES
 
 - `pkg/crypto/symmetric`: delete CFB mode
-- `pkg/crypto/symmetric`: add 4byte salt to GCM mode on keyBuild
+- `pkg/crypto/symmetric`: change alg Cipher (GCM + 12byte salt + static nonce)
+- `pkg/anonymity/qb`: add workers on handleRequest
+- `pkg/crypto/scheme/layer1`: change alg scheme
+- `pkg/crypto/scheme/layer2/hybrid`: change alg scheme
+- `pkg/crypto/scheme/layer2/symmetric`: change alg scheme
 
 ### BUG FIXES
 
-- `pkg/anonymity/qb/queue/queue.go`: add select on `p.fMainPool.fRawQueue[v] <- rawMsg`
+- `pkg/anonymity/qb/queue`: add select segments on channel getters
+- `pkg/anonymity/qb/queue`: fix atomic counters use 
+- `pkg/network/conn`: delete SetWriteDeadline/SetReadDeadline on every Write/Read calls
 
 <!-- ... -->
 
