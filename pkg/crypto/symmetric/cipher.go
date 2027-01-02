@@ -24,20 +24,11 @@ const (
 	CCipherHeaderSize = CCipherSaltSize + CCipherCTXTagSize
 )
 
-var (
-	gStaticIV = []byte("__ivcounter:gp__")
-)
-
 const (
 	gStaticInitEncInfo = "__initenc:gp__"
 	gStaticEncryptInfo = "__encrypt:gp__"
+	gStaticSIVDomain   = "__sivtag:gp__"
 )
-
-func init() {
-	if len(gStaticIV) != CCipherBlockSize {
-		panic("cipher: len(static_iv) != block_size")
-	}
-}
 
 type sAESCipher struct {
 	fKey    []byte
@@ -65,21 +56,22 @@ func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
 	encKey := keys[:CCipherKeySize]
 	macKey := keys[CCipherKeySize:]
 
+	sivTag := p.computeSIVTag(macKey, salt, pMsg)
+	sivIV := sivTag[:CCipherBlockSize]
+
 	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil
 	}
 
 	ciphertext := make([]byte, len(pMsg))
-	ctr := cipher.NewCTR(block, gStaticIV)
+	ctr := cipher.NewCTR(block, sivIV)
 	ctr.XORKeyStream(ciphertext, pMsg)
-
-	ctxTag := p.computeCTXTag(macKey, salt, ciphertext)
 
 	res := make([]byte, 0, CCipherHeaderSize+len(ciphertext))
 	res = append(res, salt...)
 	res = append(res, ciphertext...)
-	res = append(res, ctxTag...)
+	res = append(res, sivTag...)
 	return res
 }
 
@@ -91,7 +83,7 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 
 	salt := pMsg[:CCipherSaltSize]
 	ciphertext := pMsg[CCipherSaltSize : msgLen-CCipherCTXTagSize]
-	ctxTag := pMsg[msgLen-CCipherCTXTagSize:]
+	sivTag := pMsg[msgLen-CCipherCTXTagSize:]
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).
 		WithSalt(salt).
@@ -103,32 +95,34 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 	encKey := keys[:CCipherKeySize]
 	macKey := keys[CCipherKeySize:]
 
-	expectedCTXTag := p.computeCTXTag(macKey, salt, ciphertext)
-	if subtle.ConstantTimeCompare(ctxTag, expectedCTXTag) != 1 {
-		return nil
-	}
-
 	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil
 	}
 
+	sivIV := sivTag[:CCipherBlockSize]
 	plaintext := make([]byte, len(ciphertext))
-	ctr := cipher.NewCTR(block, gStaticIV)
+	ctr := cipher.NewCTR(block, sivIV)
 	ctr.XORKeyStream(plaintext, ciphertext)
+
+	expectedSIVTag := p.computeSIVTag(macKey, salt, plaintext)
+	if subtle.ConstantTimeCompare(sivTag, expectedSIVTag) != 1 {
+		clear(plaintext)
+		return nil
+	}
 
 	return plaintext
 }
 
-func (p *sAESCipher) computeCTXTag(macKey, salt, ciphertext []byte) []byte {
-	toHash := make([]byte, 0, CCipherBlockSize+CCipherSaltSize+len(ciphertext))
-	toHash = append(toHash, gStaticIV...)
+func (p *sAESCipher) computeSIVTag(macKey, salt, plaintext []byte) []byte {
+	toHash := make([]byte, 0, len(gStaticSIVDomain)+CCipherSaltSize+len(plaintext))
+	toHash = append(toHash, gStaticSIVDomain...)
 	toHash = append(toHash, salt...)
-	toHash = append(toHash, ciphertext...)
+	toHash = append(toHash, plaintext...)
 	defer clear(toHash)
 
-	ctxTag := hashing.NewHMACHasher(macKey, toHash).ToBytes()
-	return ctxTag[:CCipherCTXTagSize]
+	sivTag := hashing.NewHMACHasher(macKey, toHash).ToBytes()
+	return sivTag[:CCipherCTXTagSize]
 }
 
 func (p *sAESCipher) ToBytes() []byte {

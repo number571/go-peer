@@ -6,6 +6,8 @@
 
 *??? ??, ????*
 
+- `pkg/crypto/symmetric`: cCipherCommitTagSize 16 -> 32 byte
+
 <!-- ... -->
 
 ## v1.8.1
