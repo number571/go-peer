@@ -13,12 +13,11 @@ import (
 )
 
 const (
-	// IV + LenData[Int32] + AuthTag
-	// 16 + 4 + 16 = 36 additional bytes to origin message
+	// CipherHeader + LenData[Int32]
+	// 32 + 4 = 36 additional bytes to origin message
 	CMessageHeadSize = 0 +
-		1*symmetric.CCipherIVSize +
-		1*encoding.CSizeUint32 +
-		1*symmetric.CCipherAuthTagSize
+		1*symmetric.CCipherHeaderSize +
+		1*encoding.CSizeUint32
 )
 
 func init() {

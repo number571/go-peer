@@ -13,12 +13,11 @@ const (
 )
 
 const (
-	// IV + Proof + AuthTag
-	// 16 + 8 + 16 = 40 additional bytes to origin message
+	// CipherHeader + Proof
+	// 32 + 8 = 40 additional bytes to origin message
 	CMessageHeadSize = 0 +
-		1*symmetric.CCipherIVSize +
-		1*encoding.CSizeUint64 +
-		1*symmetric.CCipherBlockSize
+		1*symmetric.CCipherHeaderSize +
+		1*encoding.CSizeUint64
 )
 
 var (

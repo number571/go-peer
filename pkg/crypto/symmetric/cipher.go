@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/subtle"
 
 	"github.com/number571/go-peer/pkg/crypto/hashing"
 	"github.com/number571/go-peer/pkg/crypto/keybuilder"
@@ -16,15 +17,19 @@ var (
 )
 
 const (
-	cCipherNonceSize     = 12
-	cCipherCommitTagSize = 32 // countering an attack `Invisible Salamanders`
-	CCipherKeySize       = 32 // 256-bit
+	CCipherHeaderSize = CCipherSaltSize + CCipherCTXTagSize
 )
 
 const (
-	CCipherIVSize      = aes.BlockSize
-	CCipherBlockSize   = aes.BlockSize
-	CCipherAuthTagSize = aes.BlockSize
+	cCipherGCMTagSize = aes.BlockSize
+	cCipherNonceSize  = 12
+)
+
+const (
+	CCipherBlockSize  = aes.BlockSize
+	CCipherKeySize    = 32 // 256-bit
+	CCipherSaltSize   = 16
+	CCipherCTXTagSize = 32 // countering an attack `Invisible Salamanders`
 )
 
 var (
@@ -51,13 +56,11 @@ func NewCipher(pKey []byte) ICipher {
 }
 
 func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
-	salt := random.NewRandom().GetBytes(CCipherIVSize)
+	salt := random.NewRandom().GetBytes(CCipherSaltSize)
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
-	keyMaterial := keyBuilder.Build(p.fKey, CCipherKeySize+cCipherCommitTagSize)
-
-	encKey := keyMaterial[:CCipherKeySize]
-	commitTag := keyMaterial[CCipherKeySize:]
+	encKey := keyBuilder.Build(p.fKey, CCipherKeySize)
+	defer clear(encKey)
 
 	block, err := aes.NewCipher(encKey)
 	if err != nil {
@@ -69,50 +72,75 @@ func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
 		return nil
 	}
 
-	var aad [CCipherIVSize + cCipherCommitTagSize]byte
-	copy(aad[:CCipherIVSize], salt)
-	copy(aad[CCipherIVSize:], commitTag)
+	sealed := gcm.Seal(nil, gStaticNonce, pMsg, salt)
+	msgLen := len(pMsg)
 
-	ciphertext := gcm.Seal(nil, gStaticNonce, pMsg, aad[:])
-	return bytes.Join([][]byte{salt, ciphertext}, []byte{})
+	ciphertext := sealed[:msgLen]
+	ctxTag := p.computeCTXTag(encKey, salt, ciphertext, sealed[msgLen:])
+
+	res := make([]byte, 0, len(salt)+len(ciphertext)+len(ctxTag))
+	res = append(res, salt...)
+	res = append(res, ciphertext...)
+	res = append(res, ctxTag...)
+	return res
 }
 
 func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
-	if len(pMsg) < CCipherIVSize+CCipherAuthTagSize {
+	minLen := CCipherSaltSize + CCipherCTXTagSize
+	if len(pMsg) < minLen {
 		return nil
 	}
 
-	var (
-		salt       = pMsg[:CCipherIVSize]
-		ciphertext = pMsg[CCipherIVSize:]
-	)
+	salt := pMsg[:CCipherSaltSize]
+	msgLen := len(pMsg)
+
+	ciphertext := pMsg[CCipherSaltSize : msgLen-CCipherCTXTagSize]
+	ctxTag := pMsg[msgLen-CCipherCTXTagSize:]
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).WithSalt(salt)
-	keyMaterial := keyBuilder.Build(p.fKey, CCipherKeySize+cCipherCommitTagSize)
-
-	encKey := keyMaterial[:CCipherKeySize]
-	commitTag := keyMaterial[CCipherKeySize:]
+	encKey := keyBuilder.Build(p.fKey, CCipherKeySize)
+	defer clear(encKey)
 
 	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil
 	}
 
+	// Decrypt CTR (counter in GCM start with gStaticNonce || 0x00000002)
+	var counter [CCipherBlockSize]byte
+	copy(counter[:cCipherNonceSize], gStaticNonce)
+	counter[CCipherBlockSize-1] = 2
+
+	plaintext := make([]byte, len(ciphertext))
+	ctr := cipher.NewCTR(block, counter[:])
+	ctr.XORKeyStream(plaintext, ciphertext)
+
+	// Re-Encrypt GCM (extract GCM-TAG)
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
 		return nil
 	}
+	reSealed := gcm.Seal(nil, gStaticNonce, plaintext, salt)
+	expectedGCMTag := reSealed[len(plaintext):]
 
-	var aad [CCipherIVSize + cCipherCommitTagSize]byte
-	copy(aad[:CCipherIVSize], salt)
-	copy(aad[CCipherIVSize:], commitTag)
-
-	plaintext, err := gcm.Open(nil, gStaticNonce, ciphertext, aad[:])
-	if err != nil {
+	// Check CTX-TAG from got GCM-TAG
+	expectedCTXTag := p.computeCTXTag(encKey, salt, ciphertext, expectedGCMTag)
+	if subtle.ConstantTimeCompare(ctxTag, expectedCTXTag) != 1 {
+		clear(plaintext)
 		return nil
 	}
 
 	return plaintext
+}
+
+func (p *sAESCipher) computeCTXTag(encKey, salt, ciphertext, gcmTag []byte) []byte {
+	toHash := make([]byte, 0, cCipherNonceSize+CCipherSaltSize+len(ciphertext)+cCipherGCMTagSize)
+	toHash = append(toHash, gStaticNonce...)
+	toHash = append(toHash, salt...)
+	toHash = append(toHash, ciphertext...)
+	toHash = append(toHash, gcmTag...)
+	ctxTag := hashing.NewHMACHasher(encKey, toHash).ToBytes()
+	return ctxTag[:CCipherCTXTagSize]
 }
 
 func (p *sAESCipher) ToBytes() []byte {

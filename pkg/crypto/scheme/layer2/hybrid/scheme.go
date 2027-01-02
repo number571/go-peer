@@ -19,12 +19,11 @@ const (
 )
 
 const (
-	// EncKey + IV + AuthTag + J(msg,padd) + J(pkHash,salt,data,hash,sign) + PkHash + Salt + DataHash + Sign
-	// 1088 + 16 + 16 + 8 + 20 + 48 + 32 + 48 + 3309 = 4585 additional bytes to origin message
+	// EncKey + CipherHeader + J(msg,padd) + J(pkHash,salt,data,hash,sign) + PkHash + Salt + DataHash + Sign
+	// 1088 + 32 + 8 + 20 + 48 + 32 + 48 + 3309 = 4585 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*asymmetric.CKEMCiphertextSize +
-		1*symmetric.CCipherIVSize +
-		1*symmetric.CCipherAuthTagSize +
+		1*symmetric.CCipherHeaderSize +
 		2*encoding.CSizeUint32 +
 		5*encoding.CSizeUint32 +
 		1*hashing.CHasherSize +
