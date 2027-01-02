@@ -17,7 +17,7 @@ var (
 
 const (
 	cCipherNonceSize     = 12
-	cCipherCommitTagSize = 16 // countering an attack `Invisible Salamanders`
+	cCipherCommitTagSize = 32 // countering an attack `Invisible Salamanders`
 	CCipherKeySize       = 32 // 256-bit
 )
 
