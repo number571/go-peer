@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	cVersion = "v1.8.0"
+	cVersion = "v1.8.1~"
 )
 
 var (
