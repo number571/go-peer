@@ -5,6 +5,9 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/subtle"
+	"encoding/binary"
+	"sync/atomic"
+	"time"
 
 	"github.com/number571/go-peer/pkg/crypto/hashing"
 	"github.com/number571/go-peer/pkg/crypto/keybuilder"
@@ -25,47 +28,57 @@ const (
 )
 
 const (
-	gStaticInitEncInfo = "__initenc:gp__"
-	gStaticEncryptInfo = "__encrypt:gp__"
-	gStaticSIVDomain   = "__sivtag:gp__"
+	gStaticInitCipherInfo = "__init_cipher:gp__"
+	gStaticHashCipherInfo = "__hash_cipher:gp__"
+	gStaticEncryptInfo    = "__encrypt:gp__"
+	gStaticSIVTagInfo     = "__siv_tag:gp__"
+	gStaticSaltHedgeInfo  = "__salt_hedge:gp__"
 )
 
 type sAESCipher struct {
-	fKey    []byte
-	fHasher hashing.IHasher
+	fMasterKey []byte
+	fMainKey   []byte
+	fSaltKey   []byte
+	fHasher    hashing.IHasher
+	counter    atomic.Uint64
 }
 
 func NewCipher(pKey []byte) ICipher {
-	keyCopy := bytes.Clone(pKey)
+	masterKey := bytes.Clone(pKey)
+
+	keys := keybuilder.NewKeyBuilder(keybuilder.HKDF).
+		WithInfo(gStaticInitCipherInfo).
+		Build(masterKey, 3*CCipherKeySize)
+
 	return &sAESCipher{
-		fKey:    keyCopy,
-		fHasher: hashing.NewHMACHasher(keyCopy, []byte(gStaticInitEncInfo)),
+		fMasterKey: masterKey,
+		fMainKey:   keys[:CCipherKeySize],
+		fSaltKey:   keys[CCipherKeySize : CCipherKeySize<<1],
+		fHasher:    hashing.NewHMACHasher(keys[CCipherKeySize<<1:], []byte(gStaticHashCipherInfo)),
 	}
 }
 
 func (p *sAESCipher) EncryptBytes(pMsg []byte) []byte {
-	salt := random.NewRandom().GetBytes(CCipherSaltSize)
+	salt := p.computeHedgedSalt(pMsg)
 
 	keyBuilder := keybuilder.NewKeyBuilder(keybuilder.HKDF).
 		WithSalt(salt).
 		WithInfo(gStaticEncryptInfo)
 
-	keys := keyBuilder.Build(p.fKey, CCipherKeySize<<1)
+	keys := keyBuilder.Build(p.fMainKey, CCipherKeySize<<1)
 	defer clear(keys)
 
 	encKey := keys[:CCipherKeySize]
 	macKey := keys[CCipherKeySize:]
 
 	sivTag := p.computeSIVTag(macKey, salt, pMsg)
-	sivIV := sivTag[:CCipherBlockSize]
-
 	block, err := aes.NewCipher(encKey)
 	if err != nil {
 		return nil
 	}
 
 	ciphertext := make([]byte, len(pMsg))
-	ctr := cipher.NewCTR(block, sivIV)
+	ctr := cipher.NewCTR(block, sivTag[:CCipherBlockSize])
 	ctr.XORKeyStream(ciphertext, pMsg)
 
 	res := make([]byte, 0, CCipherHeaderSize+len(ciphertext))
@@ -89,7 +102,7 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 		WithSalt(salt).
 		WithInfo(gStaticEncryptInfo)
 
-	keys := keyBuilder.Build(p.fKey, CCipherKeySize<<1)
+	keys := keyBuilder.Build(p.fMainKey, CCipherKeySize<<1)
 	defer clear(keys)
 
 	encKey := keys[:CCipherKeySize]
@@ -100,9 +113,8 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 		return nil
 	}
 
-	sivIV := sivTag[:CCipherBlockSize]
 	plaintext := make([]byte, len(ciphertext))
-	ctr := cipher.NewCTR(block, sivIV)
+	ctr := cipher.NewCTR(block, sivTag[:CCipherBlockSize])
 	ctr.XORKeyStream(plaintext, ciphertext)
 
 	expectedSIVTag := p.computeSIVTag(macKey, salt, plaintext)
@@ -114,9 +126,31 @@ func (p *sAESCipher) DecryptBytes(pMsg []byte) []byte {
 	return plaintext
 }
 
+func (p *sAESCipher) computeHedgedSalt(pMsg []byte) []byte {
+	randBytes := random.NewRandom().GetBytes(CCipherSaltSize)
+
+	cnt := p.counter.Add(1)
+	var cntBuf [8]byte
+	binary.BigEndian.PutUint64(cntBuf[:], cnt)
+
+	var timeBuf [8]byte
+	binary.BigEndian.PutUint64(timeBuf[:], uint64(time.Now().UnixNano())) //nolint:gosec
+
+	toHash := make([]byte, 0, len(gStaticSaltHedgeInfo)+len(randBytes)+len(cntBuf)+len(timeBuf)+len(pMsg))
+	toHash = append(toHash, []byte(gStaticSaltHedgeInfo)...)
+	toHash = append(toHash, randBytes...)
+	toHash = append(toHash, cntBuf[:]...)
+	toHash = append(toHash, timeBuf[:]...)
+	toHash = append(toHash, pMsg...)
+	defer clear(toHash)
+
+	salt := hashing.NewHMACHasher(p.fSaltKey, toHash).ToBytes()
+	return salt[:CCipherSaltSize]
+}
+
 func (p *sAESCipher) computeSIVTag(macKey, salt, plaintext []byte) []byte {
-	toHash := make([]byte, 0, len(gStaticSIVDomain)+CCipherSaltSize+len(plaintext))
-	toHash = append(toHash, gStaticSIVDomain...)
+	toHash := make([]byte, 0, len(gStaticSIVTagInfo)+CCipherSaltSize+len(plaintext))
+	toHash = append(toHash, gStaticSIVTagInfo...)
 	toHash = append(toHash, salt...)
 	toHash = append(toHash, plaintext...)
 	defer clear(toHash)
@@ -126,11 +160,11 @@ func (p *sAESCipher) computeSIVTag(macKey, salt, plaintext []byte) []byte {
 }
 
 func (p *sAESCipher) ToBytes() []byte {
-	return bytes.Clone(p.fKey)
+	return bytes.Clone(p.fMasterKey)
 }
 
 func (p *sAESCipher) ToString() string {
-	return encoding.HexEncode(p.fKey)
+	return encoding.HexEncode(p.fMasterKey)
 }
 
 func (p *sAESCipher) GetHasher() hashing.IHasher {

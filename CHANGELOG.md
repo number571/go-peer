@@ -6,7 +6,7 @@
 
 *??? ??, ????*
 
-- `pkg/crypto/symmetric`: cCipherCommitTagSize 16 -> 32 byte
+- `pkg/crypto/symmetric`: change cipher alg to (AES-CTR + HMAC + SIV)
 
 <!-- ... -->
 
