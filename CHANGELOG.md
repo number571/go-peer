@@ -9,6 +9,7 @@
 ### CHANGES
 
 - `pkg/crypto/symmetric`: cCipherCommitTagSize 16 -> 32 byte
+- `pkg/crypto/symmetric`: change AES-GCM -> AES-CTR + HMAC
 
 <!-- ... -->
 
