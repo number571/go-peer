@@ -14,7 +14,7 @@ const (
 
 const (
 	// CipherHeader + Proof
-	// 32 + 8 = 40 additional bytes to origin message
+	// 48 + 8 = 56 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*symmetric.CCipherHeaderSize +
 		1*encoding.CSizeUint64

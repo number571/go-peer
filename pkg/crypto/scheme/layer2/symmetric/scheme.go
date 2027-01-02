@@ -14,7 +14,7 @@ import (
 
 const (
 	// CipherHeader + LenData[Int32]
-	// 32 + 4 = 36 additional bytes to origin message
+	// 48 + 4 = 52 additional bytes to origin message
 	CMessageHeadSize = 0 +
 		1*symmetric.CCipherHeaderSize +
 		1*encoding.CSizeUint32
